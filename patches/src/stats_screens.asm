@@ -297,7 +297,7 @@ upload_stats_graphics:
     lda.w #$49E0
     sta.w $00E3,x
     
-     ; entry 4: percent and mini slash -> VRAM word $47F0
+     ; entry 4: percent and mini slash -> VRAM word $47B0
     lda.w #64                       ; 2 tiles * 32 bytes
     sta.w $00E5,x
     lda.w #digits_8x8_4bpp+320
@@ -598,9 +598,6 @@ stats_draw_ones:
 
 stats_digits:
     dw $1C89, $1C8A, $1C8B, $1C8C, $1C8D, $1C8E, $1C8F, $1C99, $1C9E, $1C9F ; palette 7
-    
-blank_word:
-    dw $004F                        ; must match BLANK_TILE in Rust
 
 ; Draws the mission report times as H:MM:SS.hh (HH from 10 hours)
 ; Needs DB = $7E. Clobbers A, X, Y
