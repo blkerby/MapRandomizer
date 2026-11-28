@@ -255,7 +255,15 @@ const AREAS: [(&str, &str, isize); 6] = [
     ("maridia", "M", BLUE),
     ("tourian", "T", ORANGE),
 ];
+const LOWERCASE_A_TILE: isize = 0x00A0; // $4A00 in the tile viewer
 
+// Like `stats_tile`, but keeps lowercase letters. Used for the seed hash.
+fn seed_tile(c: char) -> Result<isize> {
+    match c {
+        'a'..='z' => Ok(LOWERCASE_A_TILE + (c as isize - 'a' as isize)),
+        _ => stats_tile(c),
+    }
+}
 fn area_code_and_palette(area: &str) -> Result<(&'static str, isize)> {
     match AREAS.iter().find(|a| area.eq_ignore_ascii_case(a.0)) {
         Some(&(_, code, palette)) => Ok((code, palette)),
@@ -2239,7 +2247,7 @@ impl Patcher<'_> {
         ensure!(seed_name.len() <= 12, "Seed hash exceeds header row width");
         let seed_col = SEED_END_COL - seed_name.len();
         let seed_addr = table + offset(HEADER_ROW, seed_col);
-        write_text(self.rom, seed_addr, WHITE, seed_name, stats_tile)?;
+        write_text(self.rom, seed_addr, WHITE, seed_name, seed_tile)?;
 
         let mut row = FIRST_ITEM_ROW;
         for item_info in &self.randomization.essential_spoiler_data.item_spoiler_info {
@@ -2290,7 +2298,6 @@ impl Patcher<'_> {
         // (row, column, palette, text)
         let labels = [
             (1, 1, BLUE, "MISSION REPORT:"),
-            (1, seed_col, WHITE, seed_name),
             (3, 11, WHITE, "FINAL TIME"),
             (10, 8, WHITE, "PAUSE"),
             (12, 13, BLUE, "ITEMS"),
@@ -2305,7 +2312,13 @@ impl Patcher<'_> {
             let addr = table2 + offset(row, col);
             write_text(self.rom, addr, palette, text, stats_tile)?;
         }
-
+        write_text(
+            self.rom,
+            table2 + offset(1, seed_col),
+            WHITE,
+            seed_name,
+            seed_tile,
+        )?;
         // Area letters: two columns of three
         for (i, &(_, code, palette)) in AREAS.iter().enumerate() {
             let col = if i < 3 { 2 } else { 18 };
