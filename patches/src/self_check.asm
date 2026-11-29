@@ -70,7 +70,6 @@ calc_checksum:
     sta $05B4           ; run hi-jacked instruction (NMI request flag = 1)
     lda !bank
     bne .do_checksum    ; non-zero = still computing checksum
-.nocheck:
     jmp nmi_wait        ; already done / end credits, return to vanilla NMI wait loop
     
 .do_checksum
