@@ -19,6 +19,12 @@ lorom
 !offset = $7ffa03
 !checksum = $7ffa05
 
+; modify a single tile in the end credits blank tilemap so that it doesn't overwrite our !bank and restart the check in the credits
+
+org $8BD5E2
+    lda #(blank_tilemap>>8)&$FF00   ; source bank
+org $8BD5E7
+    lda.w #blank_tilemap            ; source address
 
 ; bootloop burns 4 frames during bootup, our init code fits exactly here and avoids a jump.
 
@@ -62,9 +68,6 @@ org !bank_80_free_space_start
 
 calc_checksum:
     sta $05B4           ; run hi-jacked instruction (NMI request flag = 1)
-    lda $0998           
-    cmp #$27            
-    beq .nocheck        ; end credits clobbers our !bank value so avoid an unstable restart.
     lda !bank
     bne .do_checksum    ; non-zero = still computing checksum
 .nocheck:
@@ -209,6 +212,12 @@ endfor
 .crash
     bra .crash
 
+blank_tilemap:
+    db $EA,$01,$D2,$06      ; $202 bytes of D2 06
+    db $01,$00,$06          ; 2 literal bytes, lands on $7F:FA02
+    db $EB,$FF,$D2,$06      ; $400 bytes
+    db $E9,$FB,$D2,$06      ; $1FC bytes
+    db $FF                  ; end, $800 total
 print pc
 assert pc() <= !bank_80_free_space_end
 
