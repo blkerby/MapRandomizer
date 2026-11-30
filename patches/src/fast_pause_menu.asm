@@ -186,4 +186,4 @@ scrolling:
     stz $05FD
     plp
     rtl
-warnpc $829324
+assert pc() <= $829324

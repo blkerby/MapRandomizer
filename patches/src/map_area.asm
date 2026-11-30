@@ -32,10 +32,10 @@ incsrc "constants.asm"
 
 !backup_area = $1F62
 !map_switch_direction = $1F66
-!unexplored_gray = #$294a
+!unexplored_gray = $294a
 ;!unexplored_gray = #$18c6
 ;!unexplored_light_gray = #$35ad
-!unexplored_light_gray = #$4631
+!unexplored_light_gray = $4631
 !area_explored_mask = $702600
 
 macro call_sram_to_gfx_dma(src, dstVRAM, size) ; uses A/X/Y
@@ -651,10 +651,10 @@ load_target_palette:
     lda $7EC016  ; explored white: palette 2, color 3
     sta $7EC216
 
-    lda !unexplored_gray
+    lda #!unexplored_gray
     sta $7EC23A
 
-    lda !unexplored_light_gray
+    lda #!unexplored_light_gray
     sta $7EC23C
 
     lda #$7FFF
@@ -737,11 +737,11 @@ update_pause_map_palette:
     tax
 
     ; Set unexplored gray color: palette 7, color 1
-    lda !unexplored_gray
+    lda #!unexplored_gray
     sta $7EC0E2
 
     ; Set unexplored light gray color: palette 7, color 2
-    lda !unexplored_light_gray
+    lda #!unexplored_light_gray
     sta $7EC0E4
 
     ; Set unexplored white color: palette 7, color 3
@@ -789,11 +789,11 @@ set_hud_map_colors:
     tax
 
     ; Set unexplored gray: palette 7, color 1
-    lda !unexplored_gray
+    lda #!unexplored_gray
     sta $7EC03A
 
     ; Set unexplored light gray: palette 7, color 2
-    lda !unexplored_light_gray
+    lda #!unexplored_light_gray
     sta $7EC03C
 
     ; Set unexplored white: palette 7, color 3

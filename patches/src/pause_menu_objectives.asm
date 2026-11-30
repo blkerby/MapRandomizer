@@ -1,3 +1,4 @@
+asar 1.90
 ; Objectives pause menu screen based on VARIA Randomizer's patch by theonlydude/ouiche
 ;
 ; Simplified the objectives implementation and ported much of the code to reside in bank 85.
@@ -16,8 +17,6 @@
 
 lorom
 arch 65816
-
-math pri on
 
 incsrc "constants.asm"
 
@@ -88,7 +87,7 @@ org $82A61D
 !n_lines = #$0012
 
 ;;; character conversion table
-table "tables/pause_menu_objectives_chars.tbl",RTL
+cleartable : incsrc "tables/pause_menu_objectives_chars_table.asm"
 
 ;;; pause state
 !pause_index = $0727

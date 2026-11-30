@@ -29,7 +29,7 @@ handle_spinjump:
 .ret
 	RTL
 }
-warnpc !bank_90_free_space_end
+assert pc() <= !bank_90_free_space_end
 
 
 ; Transition table
@@ -1110,7 +1110,7 @@ warnpc !bank_90_free_space_end
         dw !none, !right, $00C4 ; C4h: Facing left  - moonwalking - turn/jump right - aiming down-left
         dw !end
         
-        warnpc $91B010
+        assert pc() <= $91B010
         
         org $918464
         ; RESPIN. Repointed to demo recorder region to make space for the new respin entries
@@ -1128,7 +1128,7 @@ warnpc !bank_90_free_space_end
         dw !none, !aimDown, $0006 ; 6: Facing left  - aiming up-left
         dw !none, !aimUp, $0008 ; 8: Facing left  - aiming down-left
         dw !end
-        warnpc $9185CE
+        assert pc() <= $9185CE
     }
 
     

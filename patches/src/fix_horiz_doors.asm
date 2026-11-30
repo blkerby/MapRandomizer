@@ -48,4 +48,4 @@ fix_scroll_l:
 .leave
     rts
 
-warnpc !bank_80_freespace_end
+assert pc() <= !bank_80_freespace_end

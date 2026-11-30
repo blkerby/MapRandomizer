@@ -44,4 +44,4 @@ room_ptr_hook:
     sta $079b               ; replaced code (new room)
     rts
 
-warnpc !bank_82_free_space_end
+assert pc() <= !bank_82_free_space_end

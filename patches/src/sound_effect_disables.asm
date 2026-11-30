@@ -91,4 +91,4 @@ endmacro
 ;%silence($4424)
 
 org $88B446
-    rep 4 : nop     ; disables lava sounds to avoid weird noises in Norfair
+    nop : nop : nop : nop     ; disables lava sounds to avoid weird noises in Norfair

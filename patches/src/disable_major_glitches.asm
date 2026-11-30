@@ -43,7 +43,7 @@ equip_category_tilemap_size:
     ; Output: $18 = tilemap size, A = $0755
     lda category_tilemap_sizes,x
     jmp continue_equip_category_tilemap_size
-warnpc $82B0D2
+assert pc() <= $82B0D2
 
 org $82B156 ; Boots - after move response call
     jmp merge_main_item_routines
@@ -51,7 +51,7 @@ continue_equip_category_tilemap_size:
     sta $18
     lda $0755
     rts
-warnpc $82B160
+assert pc() <= $82B160
 
 org $82B585
     jsr equip_category_tilemap_size

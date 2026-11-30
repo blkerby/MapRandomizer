@@ -52,4 +52,4 @@ vertical_wall_2_draw:
     dw $0000
 
 print pc
-warnpc !bank_84_free_space_end
+assert pc() <= !bank_84_free_space_end

@@ -39,4 +39,4 @@ fill_energy:
     sta $09D6  ; current reserve energy <- max
     rts
 
-warnpc !bank_84_free_space_end
+assert pc() <= !bank_84_free_space_end

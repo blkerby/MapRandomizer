@@ -75,7 +75,7 @@ env_damage:
 	PLP
 	RTS
 
-warnpc $90EA45
+assert pc() <= $90EA45
 
 ; Patch lava check code to skip damage only if both Varia and Gravity are equipped:
 org $9081DB 
@@ -116,7 +116,7 @@ compute_heat_damage:
 	adc #$4000       ; normal heat damage otherwise
 	rtl
 
-warnpc $90F700
+assert pc() <= $90F700
 
 
 ;;; enemy damage division routine (suits patch)

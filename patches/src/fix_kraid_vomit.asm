@@ -20,7 +20,7 @@ pla : sta.w $05B4 ; Restore NMI ready flag
 rts
 }
 
-warnpc $84FC40
+assert pc() <= $84FC40
 
 ; Patch calls to draw PLM
 org $84861A ; End of PLM processing. Probably the only particularly important one to patch

@@ -12,4 +12,4 @@ handle_door_transition:
     JSL $878064 ; run hi-jacked instruction
     RTS
 
-warnpc $82FA90
+assert pc() <= $82FA90

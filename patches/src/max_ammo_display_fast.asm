@@ -404,7 +404,7 @@ HUD_digits_tilemap_row1:
 	dw $0000, $0001, $0002, $0003, $0004, $0005, $0006, $0007, $0008, $0009
 
 
-warnpc !bank_80_free_space_end
+assert pc() <= !bank_80_free_space_end
 
 ;;; 85/ MISSILE/SUPER/POWER BOMB message tilemaps
 org $858851

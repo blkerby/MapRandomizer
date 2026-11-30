@@ -19,4 +19,4 @@ inst:
     dw $8724, $DFA9                        ; Go to $DFA9
 
 print pc
-warnpc !bank_84_free_space_end
+assert pc() <= !bank_84_free_space_end

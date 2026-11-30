@@ -65,7 +65,7 @@ hook_draw_tanks:
     lda #$9DBF
     rts
 
-warnpc !bank_80_free_space_end
+assert pc() <= !bank_80_free_space_end
 
 org $82AC5A
     jsr (hook_equipment_screen_main_category_jump_table, X)
@@ -437,7 +437,7 @@ hook_equipment_screen_category_etanks:
     plp
     rts
 
-warnpc !bank_82_free_space_end
+assert pc() <= !bank_82_free_space_end
 
 org !bank_83_free_space_start
 
@@ -650,7 +650,7 @@ hook_load_equipment_menu:
     stx $0330
     rtl
 
-warnpc !bank_83_free_space_end
+assert pc() <= !bank_83_free_space_end
 
 org $B6FE60
 tile_modified_map_cursor:

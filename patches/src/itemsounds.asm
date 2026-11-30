@@ -274,7 +274,7 @@ org $84EE3E			;Scenery Reserve Tank
 
 org $858491
 ;	DW #$0020
-	DW #$0010       ; Shorten the delay on message box being able to be closed.
+	DW $0010       ; Shorten the delay on message box being able to be closed.
 org $82E126
 	JSL CLIPCHECK
 	BRA $08
@@ -323,4 +323,4 @@ SETFX:
 	INY
 	RTS
 
-warnpc !bank_84_free_space_end
+assert pc() <= !bank_84_free_space_end

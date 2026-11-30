@@ -87,4 +87,4 @@ done:
     plp
     lda $0006,x  ; run hi-jacked instruction
     rts
-warnpc !bank_82_freespace_end
+assert pc() <= !bank_82_freespace_end
