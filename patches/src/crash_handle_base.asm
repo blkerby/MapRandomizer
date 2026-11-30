@@ -142,7 +142,7 @@ new_message_boxes:
     dw $83c5, $825a, reserved_msg       ; 0x46
     dw $0000, $0000, msg_end
 
-table "tables/dialog_chars.tbl",RTL
+cleartable : incsrc "tables/dialog_chars_table.asm"
 
 reserve_pause_msg:
     dw $000e,$000e,$000e, "        GAME CRASH!       ", $000e,$000e,$000e

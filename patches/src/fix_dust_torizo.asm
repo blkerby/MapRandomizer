@@ -230,4 +230,4 @@ update_vram_tbl:
 .leave
     rts
 
-warnpc !bank_A9_free_space_end
+assert pc() <= !bank_A9_free_space_end

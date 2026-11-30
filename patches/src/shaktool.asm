@@ -20,4 +20,4 @@ set_shaktool:
 done:
     RTS
 
-warnpc $84B8D6
+assert pc() <= $84B8D6

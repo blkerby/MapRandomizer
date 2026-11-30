@@ -40,7 +40,7 @@ load_music_hook:
     cmp $0004,y
     beq .match  ; door cap X&Y match
 .next:
-    rep 6 : inx
+    inx : inx : inx : inx : inx : inx
     bra .loop
 .match:
     lda rng_table+4,x
@@ -82,4 +82,4 @@ rng_table:
     dw $AE32, $0000, $FF16    ; Volcano Room
     dw $0000                  ; end-of-table marker
 
-warnpc !bank_83_free_space_end
+assert pc() <= !bank_83_free_space_end

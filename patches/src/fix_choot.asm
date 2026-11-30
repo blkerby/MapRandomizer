@@ -26,4 +26,4 @@ hook_multiply_exit:
     cli
     rts
 
-warnpc !bank_a2_free_space_end
+assert pc() <= !bank_a2_free_space_end

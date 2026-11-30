@@ -30,4 +30,4 @@ maybe_stop_sounds:
     JSL $82BE17
 .skip:
     RTL
-warnpc !bank_85_free_space_end
+assert pc() <= !bank_85_free_space_end

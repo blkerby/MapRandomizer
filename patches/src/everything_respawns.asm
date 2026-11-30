@@ -124,13 +124,13 @@ org $B39587
 
 ; Metroids
 org $8FDAE1+13
-  DB #16
+  DB 16
 org $8FDB31+13
-  DB #16
+  DB 16
 org $8FDB7D+13
-  DB #16
+  DB 16
 org $8FDBCD+13
-  DB #16
+  DB 16
 
 ; mocktroid
 org $A3A789

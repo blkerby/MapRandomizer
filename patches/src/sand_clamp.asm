@@ -43,4 +43,4 @@ clamp_sand:
     REP #$20
     RTL
 
-warnpc !bank_85_free_space_end
+assert pc() <= !bank_85_free_space_end

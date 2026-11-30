@@ -13,4 +13,4 @@ refill_hook:
 	sta $09D6 ;} Refill reserves
 	rts
 
-warnpc !bank_84_free_space_end
+assert pc() <= !bank_84_free_space_end

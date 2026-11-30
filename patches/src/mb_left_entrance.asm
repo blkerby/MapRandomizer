@@ -111,7 +111,7 @@ plm_data:
     db $0F,$09
     dw $0000
 
-warnpc !bank_8f_free_space_end
+assert pc() <= !bank_8f_free_space_end
 
 ; Restore escape door after MB1 in case of left entry
 org $ADE3D1                ; hook MB1 => MB2 transition
@@ -125,10 +125,10 @@ org $8494C9
     dw $0000
 
 org $84AC01
-    dw #$94c9              ; switch to unused instruction set with adequate space
+    dw $94c9              ; switch to unused instruction set with adequate space
 
 org $84B66F                ; custom PLM in unused space
-    dw #$b3c1, #$abff      ; deactivate PLMs, reference above instruction set
+    dw $b3c1, $abff      ; deactivate PLMs, reference above instruction set
 
 org !bank_84_free_space_start
 fix_mb_escape_door:
@@ -142,4 +142,4 @@ fix_mb_escape_door:
     sta $fa8               ; replaced code
     rtl
 
-warnpc !bank_84_free_space_end
+assert pc() <= !bank_84_free_space_end

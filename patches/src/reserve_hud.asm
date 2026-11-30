@@ -379,7 +379,7 @@ FUNCTION_KRAID_REPAINT:
     PLB
     RTS
 
-warnpc !bank_82_free_space_end
+assert pc() <= !bank_82_free_space_end
 
 ; Hook: On reserve pickup
 org $848986
@@ -398,4 +398,4 @@ HOOK_RESERVE_PICKUP:
     LDA #$FFFF : STA !samus_previous_reserves
     LDA $09D4 ; Original code
     RTS
-warnpc !bank_84_free_space_end
+assert pc() <= !bank_84_free_space_end

@@ -19,4 +19,4 @@ reveal_tile:
     sta $702700,X
     rts
 
-warnpc !bank_8f_freespace_end
+assert pc() <= !bank_8f_freespace_end

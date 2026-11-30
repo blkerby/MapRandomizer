@@ -60,7 +60,7 @@ beam_door_down_plm:
 beam_door_up_plm:
     dw $C7B1, up_inst, up_inst_closing
 
-warnpc $84FCD8
+assert pc() <= $84FCD8
 org $84FCD8
 
 ; The address here must match what is used in patch.rs
@@ -407,4 +407,4 @@ down_draw_half_open:
     dw $0000
 
 print pc 
-warnpc !bank_84_free_space_end
+assert pc() <= !bank_84_free_space_end

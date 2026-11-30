@@ -142,7 +142,7 @@ ClearSRAM: STA $700000,X : INX : INX : DEY : DEY : BPL ClearSRAM
     LDA #$0000 : STA $7E078B : STA $7E079F : STA $701FEC
 	PLY : PLX : PLB : PLP : SEC : RTL
 
-    warnpc $81f100
+    assert pc() <= $81f100
 
 ; hook north/south elevatube door ASM to check if it's spawn location before unlocking Samus
 org $8fe301
@@ -163,7 +163,7 @@ fix_tube:
     lda #$0001                    ; replaced code
     rts
 
-warnpc !bank_8f_free_space_end
+assert pc() <= !bank_8f_free_space_end
 
 ;;; Save Marker patch
 org !bank_8f_free_space2_start
@@ -364,7 +364,7 @@ check_dupe:
 .done
     RTS
 
-warnpc !bank_8f_free_space2_end
+assert pc() <= !bank_8f_free_space2_end
 
 ;;; Copy/clear save markers when doing file copy/clear
 org !bank_81_free_space_start
@@ -400,4 +400,4 @@ hook_file_clear:
     LDX #$0500          ; replaced code
     RTS
 
-warnpc !bank_81_free_space_end
+assert pc() <= !bank_81_free_space_end
