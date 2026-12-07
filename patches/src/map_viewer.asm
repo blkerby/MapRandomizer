@@ -7,7 +7,7 @@
 ;;; $4000 and up; anything that needs the lower area must be reuploaded on exit.
 ;;; Nothing is written to SRAM.
 ;;;
-;;; Explored tiles show the area colour, all others a darker tint of it
+;;; Explored tiles show the area color, all others a darker tint of it
 ;;; (tinted tile copies).
 
 arch snes.cpu
@@ -141,28 +141,28 @@ viewer_setup_ppu:                   ; A 8-bit
     stz.w $2123                     ; windows off
     stz.w $2124
     stz.w $2125
-    stz.w $2130                     ; colour math off
+    stz.w $2130                     ; color math off
     stz.w $2131
     rts
 
-; Palettes 0-5: pause palette 2 with each area's colours, plus darker copies of
-; them in colours 9 and 10 (used by unexplored tiles). Palette 6: gray, only
+; Palettes 0-5: pause palette 2 with each area's colors, plus darker copies of
+; them in colors 9 and 10 (used by unexplored tiles). Palette 6: gray, only
 ; shown if the tile slots for tinted copies run out.
-; Base colours come from the ROM pause palette, as on the pause map.
+; Base colors come from the ROM pause palette, as on the pause map.
 viewer_load_palettes:               ; A 8-bit in and out
     stz.w $2121
     rep #$30
     ldy.w #$0000                    ; Y = area * 2
 .area:
-    ldx.w #$0000                    ; X = colour * 2
-.colour:
+    ldx.w #$0000                    ; X = color * 2
+.color:
     cpx.w #$0000 : beq .black
-    cpx.w #$000A : beq .black       ; colour 5, as load_map_screen does
+    cpx.w #$000A : beq .black       ; color 5, as load_map_screen does
     cpx.w #$0002 : beq .dark
     cpx.w #$0004 : beq .light
     cpx.w #$0006 : beq .white
-    cpx.w #$0012 : beq .dim_dark    ; colour 9
-    cpx.w #$0014 : beq .dim_light   ; colour 10
+    cpx.w #$0012 : beq .dim_dark    ; color 9
+    cpx.w #$0014 : beq .dim_light   ; color 10
     lda.l $B6F040,x
     bra .write
 .black:
@@ -197,10 +197,10 @@ viewer_load_palettes:               ; A 8-bit in and out
 .halve:
     and.w #$7BDE : lsr              ; each of R, G, B divided by 2
 .write:
-    jsr viewer_write_colour
+    jsr viewer_write_color
     inx : inx
     cpx.w #$0020
-    bne .colour
+    bne .color
     iny : iny
     cpy.w #$000C
     bne .area
@@ -208,14 +208,14 @@ viewer_load_palettes:               ; A 8-bit in and out
     ldx.w #$0000                    ; palette 6 = pause palette 7
 .gray:
     lda.l $B6F0E0,x
-    jsr viewer_write_colour
+    jsr viewer_write_color
     inx : inx
     cpx.w #$0020
     bne .gray
     sep #$20
     rts
 
-viewer_write_colour:                ; A 16-bit = colour
+viewer_write_color:                ; A 16-bit = color
     sep #$20
     sta.w $2122
     xba
@@ -240,12 +240,12 @@ viewer_load_tiles:                  ; A 8-bit
     rts
 
 ; Copy the full map to WRAM, draw uncollected items and closed doors,
-; then recolour the cells that were not explored. Needs forced blank.
+; then recolor the cells that were not explored. Needs forced blank.
 viewer_build_map:                   ; A/X/Y 16-bit
     jsr viewer_unpack_map
 
     lda.l !viewer_record_count
-    beq .colour
+    beq .color
     sta !t0
     ldx.w #$0000
 .record:
@@ -272,7 +272,7 @@ viewer_build_map:                   ; A/X/Y 16-bit
     dec !t0
     bne .record
 
-.colour:
+.color:
     jsr viewer_clear_tables
     ldx.w #$0000                    ; X = map offset
     stz !t1                         ; row
@@ -364,7 +364,7 @@ viewer_tint_unexplored:             ; A/X/Y 16-bit
     rts
 
 ; In: t0 = tile * 2. Out: A = slot holding the new copy, or 0 if none is free.
-; Pixels of colour 1 become 9 and colour 2 become 10, by setting bit plane 3.
+; Pixels of color 1 become 9 and color 2 become 10, by setting bit plane 3.
 viewer_new_copy:
     ldx !next_slot
 .find:
@@ -411,7 +411,7 @@ viewer_new_copy:
     xba
     ora !t3                         ; low byte: pixel bit 2 OR bit 3
     eor.w #$FFFF
-    and !t2                         ; pixels that are colour 1 or 2
+    and !t2                         ; pixels that are color 1 or 2
     and.w #$00FF
     xba                             ; into plane 3
     ora !t3
