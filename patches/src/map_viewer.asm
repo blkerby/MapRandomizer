@@ -7,8 +7,8 @@
 ;;; $4000 and up; anything that needs the lower area must be reuploaded on exit.
 ;;; Nothing is written to SRAM.
 ;;;
-;;; Explored tiles show the area color, all others a darker tint of it
-;;; (tinted tile copies).
+;;; Explored tiles show the area color, all others a darker tint of it with
+;;; gray walls and item dots (tinted tile copies).
 
 arch snes.cpu
 lorom
@@ -146,8 +146,8 @@ viewer_setup_ppu:                   ; A 8-bit
     rts
 
 ; Palettes 0-5: pause palette 2 with each area's colors, plus darker copies of
-; them in colors 9 and 10 (used by unexplored tiles). Palette 6: gray, only
-; shown if the tile slots for tinted copies run out.
+; them in colors 9 and 10, and gray in color 11 (all used by unexplored tiles).
+; Palette 6: gray, only shown if the tile slots for tinted copies run out.
 ; Base colors come from the ROM pause palette, as on the pause map.
 viewer_load_palettes:               ; A 8-bit in and out
     stz.w $2121
@@ -163,6 +163,7 @@ viewer_load_palettes:               ; A 8-bit in and out
     cpx.w #$0006 : beq .white
     cpx.w #$0012 : beq .dim_dark    ; color 9
     cpx.w #$0014 : beq .dim_light   ; color 10
+    cpx.w #$0016 : beq .dim_white   ; color 11
     lda.l $B6F040,x
     bra .write
 .black:
@@ -182,6 +183,9 @@ viewer_load_palettes:               ; A 8-bit in and out
     bra .write
 .white:
     lda.w #$7FFF
+    bra .write
+.dim_white:
+    lda.w #$3DEF                    ; half brightness white
     bra .write
 .dim_dark:
     phx
@@ -364,7 +368,8 @@ viewer_tint_unexplored:             ; A/X/Y 16-bit
     rts
 
 ; In: t0 = tile * 2. Out: A = slot holding the new copy, or 0 if none is free.
-; Pixels of color 1 become 9 and color 2 become 10, by setting bit plane 3.
+; Colors 1, 2, 3 become 9, 10, 11 (set bit plane 3). Color 13 (item dots)
+; becomes 11 (set plane 1, clear plane 2). All other colors are unchanged.
 viewer_new_copy:
     ldx !next_slot
 .find:
@@ -394,32 +399,55 @@ viewer_new_copy:
     tax                             ; X = tile * 32
     ldy.w #$0008
 .planes01:
-    lda.l $E28000,x
+    lda.l $E28000,x : sta !t2       ; planes 0 and 1 of this row
+    lda.l $E28000+16,x : sta !t3    ; planes 2 and 3
+    jsr viewer_dot_mask
+    xba                             ; into plane 1
+    ora !t2
     sta.w $2118
     inx : inx
     dey
     bne .planes01
     ldy.w #$0008
 .planes23:
-    lda.l $E28000-16,x              ; planes 0 and 1 of this row
-    sta !t2
+    lda.l $E28000-16,x : sta !t2    ; planes 0 and 1 of this row
+    lda.l $E28000,x : sta !t3       ; planes 2 and 3
+    jsr viewer_dot_mask
+    eor.w #$FFFF
+    and !t3
+    sta !t4                         ; planes 2/3 with color 13 removed from 2
+    lda !t2
     xba
-    eor !t2
-    sta !t2                         ; low byte: pixel bit 0 XOR bit 1
-    lda.l $E28000,x                 ; planes 2 and 3
-    sta !t3
+    ora !t2
+    sta !t5                         ; low byte: pixel bit 0 OR bit 1
+    lda !t3
     xba
     ora !t3                         ; low byte: pixel bit 2 OR bit 3
     eor.w #$FFFF
-    and !t2                         ; pixels that are color 1 or 2
+    and !t5                         ; pixels that are color 1, 2 or 3
     and.w #$00FF
     xba                             ; into plane 3
-    ora !t3
+    ora !t4
     sta.w $2118
     inx : inx
     dey
     bne .planes23
     lda !t1
+    rts
+
+; In: t2 = planes 0/1, t3 = planes 2/3 of a tile row. Uses t4.
+; Out: A = bit mask (low byte) of the pixels with color 13.
+viewer_dot_mask:
+    lda !t2
+    xba
+    eor.w #$FFFF
+    and !t2                         ; low byte: bit 0 AND NOT bit 1
+    sta !t4
+    lda !t3
+    xba
+    and !t3                         ; low byte: bit 2 AND bit 3
+    and !t4
+    and.w #$00FF
     rts
 
 ; Unpack the map to WRAM with the game's routine at $80:B0FF (decompression.asm

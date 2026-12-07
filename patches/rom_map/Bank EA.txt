@@ -3,8 +3,8 @@ ADF0 - AFFF: [FREE]
 B000 - B0FF: ; sprite_tube.asm, customize/sprite_tube.rs (active room table)
 B100 - B2FF: ; customize/sprite_tube.rs (remapped tube graphics DMA payloads)
 B300 - C7C5: ; stats_screen.asm, stats screens tilemaps
-C7C6 - CE02: ; map_viewer.asm, full map viewer code
-CE03 - CEFF: [FREE]
+C7C6 - CE3D: ; map_viewer.asm, full map viewer code
+CE3E - CEFF: [FREE]
 CF00 - CF1D: ; map_tiles.rs, map viewer header (start camera, record count, area offsets)
 CF1E - CF1F: ; map_tiles.rs, map viewer ship map area
 CF20 - E11F: ; map_tiles.rs, map viewer compressed map (4,608 bytes max, patcher errors if exceeded)
