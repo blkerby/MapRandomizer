@@ -2699,9 +2699,11 @@ impl<'a> MapPatcher<'a> {
         const RECORD_COUNT_ADDR: usize = 0xEACF04;
         const OFFSET_X_ADDR: usize = 0xEACF06;
         const OFFSET_Y_ADDR: usize = 0xEACF12;
-        const MAP_ADDR: usize = 0xEACF20;
-        const RECORDS_ADDR: usize = 0xEAF7A0;
-        const RECORDS_END: usize = 0xEB0000;
+        const SHIP_AREA_ADDR: usize = 0xEACF1E;
+        const MAP_ADDR: usize = 0xEACF20; // compressed
+        const MAP_END: usize = 0xEAE120;
+        const RECORDS_ADDR: usize = 0xEAE120;
+        const RECORDS_END: usize = 0xEAE980;
         const SIZE: isize = 72;
         const BLANK: TilemapWord = 0x001F;
         const TOILET_ROOM_ID: RoomId = 321;
@@ -2766,10 +2768,21 @@ impl<'a> MapPatcher<'a> {
                 owner[i] = Some(area);
             }
         }
-        for (i, &word) in grid.iter().enumerate() {
-            self.rom
-                .write_u16(snes2pc(MAP_ADDR) + i * 2, word as isize)?;
+        let map_bytes: Vec<u8> = grid.iter().flat_map(|word| word.to_le_bytes()).collect();
+        let compressed = lznint::compress(&map_bytes);
+        let max_size = MAP_END - MAP_ADDR;
+        println!(
+            "map viewer: compressed map is {} of {} bytes",
+            compressed.len(),
+            max_size
+        );
+        if compressed.len() > max_size {
+            bail!(
+                "map viewer: compressed map is {} bytes; maximum is {max_size}",
+                compressed.len()
+            );
         }
+        self.rom.write_n(snes2pc(MAP_ADDR), &compressed)?;
 
         // Item and door records, in the same priority order as the pause map
         let mut data_ptr = snes2pc(RECORDS_ADDR);
@@ -2785,7 +2798,7 @@ impl<'a> MapPatcher<'a> {
                 if owner[i] != Some(area) {
                     continue;
                 }
-                if data_ptr + 6 > snes2pc(RECORDS_END - 1) + 1 {
+                if data_ptr + 6 > snes2pc(RECORDS_END) {
                     bail!("map viewer: too many item/door records");
                 }
                 let word = self.index_tile(tile.clone(), None)?;
@@ -2823,6 +2836,11 @@ impl<'a> MapPatcher<'a> {
         let camera_y = (ship_y * 8 + 4 - 112).clamp(0, SIZE * 8 - 224);
         self.rom.write_u16(snes2pc(START_ADDR), camera_x)?;
         self.rom.write_u16(snes2pc(START_ADDR) + 2, camera_y)?;
+
+        // Area whose explored bits are still in the working copy ($07F7) at the end
+        let ship_area = self.map.area[ship_room_idx];
+        self.rom
+            .write_u16(snes2pc(SHIP_AREA_ADDR), ship_area as isize)?;
         Ok(())
     }
 

@@ -1,14 +1,11 @@
 ;;; Full map viewer (third end-of-game stats screen)
-;;; nn_357
 ;;;
 ;;; Order: end screen -> stats 1 -> stats 2 -> map -> stats 1 ...
-;;; D-pad scrolls. NMI and IRQ are off while the map viewer runs, so it owns the PPU
-;;; and the game's NMI puts registers, palettes and scrolls back afterward (no need to backup restore palettes etc for the stats screens)
+;;; D-pad scrolls. NMI and IRQ are off while the viewer runs, so it owns the PPU
+;;; and the game's NMI puts registers, palettes and scrolls back afterwards.
 ;;; VRAM $0000-$3FFF is overwritten and not restored. The stats screens use
-;;; $4000 and up; anything else put in that lower area must be reuploaded on exit (nothing as of now).
+;;; $4000 and up; anything that needs the lower area must be reuploaded on exit.
 ;;; Nothing is written to SRAM.
-;;; Code has a copy of the fast_reload reset sequence in it so player can reset on map viewer
-;;; if its ever changed probably best to keep them in sync.
 
 arch snes.cpu
 lorom
@@ -22,8 +19,9 @@ lorom
 !viewer_record_count = $EACF04
 !viewer_offset_x     = $EACF06    ; 6 signed words: area origin on the combined grid, cells
 !viewer_offset_y     = $EACF12
-!viewer_map          = $EACF20    ; 72 x 72 words, palette bits = area
-!viewer_records      = $EAF7A0    ; item byte, item mask, map offset, tile word
+!viewer_ship_area    = $EACF1E    ; map area of Landing Site
+!viewer_map          = $EACF20    ; compressed 72 x 72 words, palette bits = area
+!viewer_records      = $EAE120    ; item byte, item mask, map offset, tile word
 
 !update_stats_screen = $EAC170    ; asserted in stats_screens.asm
 !stats_screen_var     = $7EF5A6   ; must match stats_screens.asm
@@ -36,7 +34,6 @@ lorom
 !row_buffer = $7F2980             ; 64 words
 
 !map_cells      = 72
-!map_bytes      = $2880
 !cam_max_x      = 320             ; 72*8 - 256
 !cam_max_y      = 352             ; 72*8 - 224
 !scroll_speed   = 4               ; pixels per frame, must be 8 or less
@@ -218,13 +215,7 @@ viewer_load_tiles:                  ; A 8-bit
 ; Copy the full map to WRAM, draw uncollected items and closed doors,
 ; then turn unexplored cells gray.
 viewer_build_map:                   ; A/X/Y 16-bit
-    ldx.w #$0000
-.copy:
-    lda.l !viewer_map,x
-    sta.l !map_buffer,x
-    inx : inx
-    cpx.w #!map_bytes
-    bne .copy
+    jsr viewer_unpack_map
 
     lda.l !viewer_record_count
     beq .colour
@@ -278,6 +269,23 @@ viewer_build_map:                   ; A/X/Y 16-bit
     lda !t1 : cmp.w #!map_cells : bne .row
     rts
 
+; Unpack the map to WRAM with the game's routine at $80:B0FF (decompression.asm
+; replaces it when fast decompression is on). It needs D = 0 and 16-bit A/X/Y.
+viewer_unpack_map:                  ; A/X/Y 16-bit, DB = $80
+    lda.w $0085 : pha               ; the fast version clears the HDMA mirror
+    phd
+    lda.w #$0000 : tcd
+    lda.w #!viewer_map&$FFFF : sta.b $47    ; source
+    sep #$20
+    lda.b #!viewer_map>>16 : sta.b $49
+    rep #$30
+    jsl $80B0FF
+    dl !map_buffer                  ; destination
+    rep #$30
+    pld
+    pla : sta.w $0085
+    rts
+
 ; In: X = map offset, t0 = column, t1 = row. Out: carry set if explored.
 ; Preserves X. Bit layout matches xy_to_explored_bit_ptr in patch.rs.
 viewer_is_explored:
@@ -322,7 +330,9 @@ viewer_is_explored:
 
     lda !t2
     lsr
-    cmp.w $1F5B                     ; final area: also use the working copy
+    ; The ending leaves $1F5B = $FFFF (stats.asm), but $07F7 still holds the
+    ; ship's area, which may have newer explored bits than $7ECD52.
+    cmp.l !viewer_ship_area
     bne .test
     ldx !t5
     lda.w $07F7,x
@@ -484,7 +494,7 @@ viewer_dma_64:                      ; A = source (bank $7F), X = VRAM word addre
     rep #$20
     rts
 
-; Runs until Select / reset is newly pressed
+; Runs until Select is newly pressed
 viewer_loop:
 .frame:
     sep #$20
@@ -632,8 +642,8 @@ viewer_loop:
 .next_frame:
     jmp .frame
 
-; Same steps as the ending reset in fast_reload.asm (.reset), if modifying this or the other they should probably match to give the same reset condition.
-
+; Same steps as the ending reset in fast_reload.asm (.reset), keep them in step.
+; Never returns.
 viewer_reset:
     sep #$20
     lda.b #$80 : sta.w $2100        ; screen stays black
@@ -649,5 +659,6 @@ viewer_reset:
     stz.b $02
     jsl $808024
     jml $80841C                     ; reboot
+
 print "Map viewer code ends at: $", pc
 assert pc() <= !viewer_code_end
