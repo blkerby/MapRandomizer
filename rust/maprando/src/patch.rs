@@ -568,6 +568,7 @@ impl Patcher<'_> {
             "resource_collection_hudcap",
             "item_count",
             "stats_screens",
+            "map_viewer",
         ];
 
         patches.push("new_game");
