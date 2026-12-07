@@ -2725,7 +2725,6 @@ impl<'a> MapPatcher<'a> {
 
         let tiles: Vec<((AreaIdx, isize, isize), MapTile)> =
             sorted_hashmap_iter(&self.map_tile_map)
-                .into_iter()
                 .filter(|(_, tile)| {
                     !matches!(
                         tile.special_type,
