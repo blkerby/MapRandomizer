@@ -4887,6 +4887,7 @@
         "savestate": "No",
         "disable_spikesuit": false,
         "disable_bluesuit": false,
-        "enable_major_glitches": false
+        "enable_major_glitches": false,
+        "fast_travel": false
     }
 }
