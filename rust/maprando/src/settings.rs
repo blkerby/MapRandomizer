@@ -1592,12 +1592,12 @@ fn upgrade_other_settings(settings: &mut serde_json::Value) -> Result<()> {
     {
         other_settings.insert("enable_major_glitches".to_string(), false.into());
     }
-    
+
     if other_settings.get("fast_travel").is_none()
         || other_settings["fast_travel"].as_bool().is_none()
     {
         other_settings.insert("fast_travel".to_string(), false.into());
-    }    
+    }
 
     if other_settings.get("speed_booster").is_none()
         || other_settings["speed_booster"].as_str().is_none()
