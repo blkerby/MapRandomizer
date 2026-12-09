@@ -28,7 +28,7 @@ door_transition:
 .slow
     JMP ($AE76,x)
 
-warnpc !bank_80_freespace_end
+assert pc() <= !bank_80_freespace_end
 
 ;;; Door centering speed by Kazuto:
 org $82E325	;Horizontal doors
@@ -74,4 +74,4 @@ SlideCode:
 	STA !layer1_x,X
 	RTL
 
-warnpc !bank_82_freespace_end
+assert pc() <= !bank_82_freespace_end

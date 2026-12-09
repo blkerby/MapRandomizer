@@ -34,4 +34,4 @@ set_ints:
     plb
     jmp set_ret
 
-warnpc !bank_84_free_space_end
+assert pc() <= !bank_84_free_space_end

@@ -154,4 +154,4 @@ OffsetTable:
     db $00, $0E, $40, $4E
 
 print "After seed display : ", pc
-warnpc !bank_82_free_space_end
+assert pc() <= !bank_82_free_space_end

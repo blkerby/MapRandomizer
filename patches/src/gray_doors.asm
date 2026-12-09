@@ -42,7 +42,7 @@ bt_door_left:
     dw $0001, $A6D7
     dw $8724, $BA7F
 
-warnpc $84BA7F
+assert pc() <= $84BA7F
 
 ; Free space in Bank $84 (but must be consistent with values used in patch.rs):
 org $84fa00
@@ -236,7 +236,7 @@ handle_door_transition:
     jsl $808EF4            ; run hi-jacked instruction
     rtl
 
-warnpc $84fc00
+assert pc() <= $84fc00
 
 ;;; overwrite BT crumbling chozo PLM pre-instruction (bomb check)
 org $84d33b
@@ -274,7 +274,7 @@ metal_pirates_plms:
     ; end marker:
     dw $0000
 
-warnpc $8FF800
+assert pc() <= $8FF800
 
 ;;;;;;;;
 ;;; Add hijacks to trigger BT-type doors to close when boss takes a hit:
@@ -297,7 +297,7 @@ org $A6B291
     jsl ridley_time_frozen
     bra ridley_odd_frame_counter
 
-warnpc $A6B297
+assert pc() <= $A6B297
 
 org $A6B2BA
 ridley_odd_frame_counter:
@@ -408,4 +408,4 @@ golden_torizo_hurt:
     jsr $C620
     rtl
 
-warnpc $AAF800
+assert pc() <= $AAF800

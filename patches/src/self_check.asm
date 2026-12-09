@@ -220,7 +220,7 @@ blank_tilemap:
 print pc
 assert pc() <= !bank_80_free_space_end
 
-table "tables/menu.tbl",RTL
+cleartable : incsrc "tables/menu_table.asm"
 org $80B437 ; replace the stock SRAM error with our own .
 
 dw "                                "

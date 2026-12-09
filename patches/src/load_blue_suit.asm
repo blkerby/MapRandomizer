@@ -17,4 +17,4 @@ check_blue_suit:
 .skip:
     LDA $0004,x ; run hi-jacked instruction
     RTS
-warnpc !bank_80_free_space_end
+assert pc() <= !bank_80_free_space_end

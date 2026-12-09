@@ -3,7 +3,7 @@ lorom
 
 ;;; skips suits acquisition animation
 org $848717
-	rep 4 : nop
+	nop : nop : nop : nop
 
 ;;; fix morph ball in hidden chozo PLM
 org $84e8ce

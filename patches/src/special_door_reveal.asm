@@ -89,4 +89,4 @@ hook_load_pause_tilemap:
 
     rtl
 
-warnpc !bank_85_free_space_end
+assert pc() <= !bank_85_free_space_end

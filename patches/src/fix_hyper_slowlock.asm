@@ -21,4 +21,4 @@ hook_enable_hyper_beam:
     stz $0CE0    
     rtl
 
-warnpc !bank_85_free_space_end
+assert pc() <= !bank_85_free_space_end

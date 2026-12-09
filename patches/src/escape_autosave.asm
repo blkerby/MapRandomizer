@@ -74,7 +74,7 @@ floor_inst:
 floor_draw:
     dw $0006, $124B, $1339, $124C, $124D, $1339, $124E, $0000
 
-warnpc !bank_84_freespace_end
+assert pc() <= !bank_84_freespace_end
 
 ; Overwrite main ASM for Mother Brain room state with Mother Brain dead (unused state in vanilla game)
 org $8FDDB4
@@ -97,7 +97,7 @@ enemy_population:
     dw $EC3F, $0081, $006F, $0000, $2800, $0004, $0000, $0000
     dw $FFFF
     db $00
-warnpc !bank_a1_free_space_end
+assert pc() <= !bank_a1_free_space_end
 
 org $A986EE
     JSR body_init
@@ -238,4 +238,4 @@ brain_init:
     JSR $D1F8   ; run hi-jacked instruction
     RTS
 
-warnpc $A9FE00
+assert pc() <= $A9FE00

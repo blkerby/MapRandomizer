@@ -29,7 +29,7 @@ org $82E4B1
     PLB
     JSL setup_asm_wrapper
     BRA skip_room_setup
-warnpc $82E4C5
+assert pc() <= $82E4C5
 org $82E4C5
 skip_room_setup:
 
@@ -76,7 +76,7 @@ load_cre_hook:
     db $00, $80, $7E, $00, $30, $00, $20
     RTS
 
-warnpc !bank_82_free_space_end
+assert pc() <= !bank_82_free_space_end
 
 org !bank_80_free_space_start
 room_setup_hook:
@@ -198,7 +198,7 @@ is_delayed_plm:
     CMP #$C8C2
 .done:
     RTS
-warnpc !bank_80_free_space_end
+assert pc() <= !bank_80_free_space_end
 
 org !bank_8f_free_space_start
 ; check if the setup ASM (in register A) is one whose execution should be delayed
@@ -231,10 +231,10 @@ setup_asm_wrapper:
 .skip:
     RTL
 
-warnpc !bank_8f_free_space_end
+assert pc() <= !bank_8f_free_space_end
 
 org !bank_84_free_space_start
 process_plm_wrapper:
     JSR $85DA       ; Process PLM
     RTL
-warnpc !bank_84_free_space_end
+assert pc() <= !bank_84_free_space_end

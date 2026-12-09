@@ -63,4 +63,4 @@ double_return: ; (do rts from long-call site)
     pha
     rtl
 
-warnpc !bank_81_freespace_end
+assert pc() <= !bank_81_freespace_end

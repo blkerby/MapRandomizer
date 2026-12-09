@@ -32,14 +32,14 @@ incsrc "constants.asm"
 !end = $f6fe, $99fe
 !blank = $1fc0
 !row = $0040
-!pink = "table tables/pink.tbl,rtl"
-!yellow = "table tables/yellow.tbl,rtl"
-!cyan = "table tables/cyan.tbl,rtl"
-!blue = "table tables/blue.tbl,rtl"
-!green = "table tables/green.tbl,rtl"
-!orange = "table tables/orange.tbl,rtl"
-!purple = "table tables/purple.tbl,rtl"
-!big = "table tables/big.tbl,rtl"
+!pink = "incsrc tables/pink_table.asm"
+!yellow = "incsrc tables/yellow_table.asm"
+!cyan = "incsrc tables/cyan_table.asm"
+!blue = "incsrc tables/blue_table.asm"
+!green = "incsrc tables/green_table.asm"
+!orange = "incsrc tables/orange_table.asm"
+!purple = "incsrc tables/purple_table.asm"
+!big = "incsrc tables/big_table.asm"
 
 ;; Hijack the original credits code to read the script from bank $DF
 
@@ -252,7 +252,7 @@ draw_full_time:
     jsl draw_two
 
     ; draw hundredths of seconds:
-    rep 2 : iny ;; Skip separator
+    iny : iny ;; Skip separator
     lda $1c
     jsl draw_two
 
@@ -273,7 +273,7 @@ draw_full_time:
     jsl draw_two
 
     ; draw minutes:
-    rep 2 : iny ;; Skip separator
+    iny : iny ;; Skip separator
     lda $1c
     jsl draw_two
 
@@ -447,7 +447,7 @@ draw_two:
     sta !credits_tilemap_offset+!row+2, y
     dec $1a
 +
-    rep 4 : iny
+    iny : iny : iny : iny
     rtl
 
 ;; Loop through stat table and update RAM with numbers representing those stats
