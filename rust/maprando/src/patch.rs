@@ -535,7 +535,9 @@ impl Patcher<'_> {
             self.rom.write_u16(snes2pc(0xdfff07), 40)?;
         }
 
-        if self.settings.quality_of_life_settings.escape_autosave {
+        if self.settings.quality_of_life_settings.escape_autosave
+            || self.settings.start_location_settings.mode == StartLocationMode::Escape
+        {
             patches.push("escape_autosave");
         }
 
