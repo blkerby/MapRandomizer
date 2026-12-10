@@ -720,13 +720,12 @@ script:
     dw !draw, !blank
     dw !draw, !blank
     dw !draw, !blank
-    dw !draw, !blank
 
     ;; Custom randomizer credits text
-    ;; Set scroll speed to 2 frames per pixel
-    dw !speed, $0002
     dw !draw, !row*128  ; MAP RANDO CONTRIBUTORS
     dw !draw, !blank
+    ;; Set scroll speed to 2 frames per pixel
+    dw !speed, $0002
     dw !draw, !row*129  ; LEAD DEVELOPER
     dw !draw, !blank
     dw !draw, !row*130
@@ -740,13 +739,16 @@ script:
     dw !draw, !row*135
     dw !draw, !row*136
     dw !draw, !blank
-    dw !draw, !row*137  ; ADDITIONAL DEVELOPERS
+    dw !draw, !row*264
+    dw !draw, !row*265
     dw !draw, !blank
-    dw !draw, !row*262
-    dw !draw, !row*263
+    dw !draw, !row*137  ; ADDITIONAL DEVELOPERS
     dw !draw, !blank
     dw !draw, !row*138
     dw !draw, !row*139
+    dw !draw, !blank
+    dw !draw, !row*262
+    dw !draw, !row*263
     dw !draw, !blank
     dw !draw, !row*140  ; LOGIC DATA
     dw !draw, !blank
@@ -837,9 +839,9 @@ script:
     dw !draw, !row*211  ; SAVES
     dw !draw, !row*212
     dw !draw, !blank
+    dw !draw, !row*213  ; DEATHS
     ;; Set scroll speed to 3 frames per pixel
     dw !speed, $0003
-    dw !draw, !row*213  ; DEATHS
     dw !draw, !row*214
     dw !draw, !blank
     dw !draw, !row*215  ; RELOADS
@@ -858,9 +860,9 @@ script:
     dw !draw, !row*242   ; CRATERIA
     dw !draw, !row*243
     dw !draw, !blank
+    dw !draw, !row*244   ; BRINSTAR
     ;; Set scroll speed to 4 frames per pixel
     dw !speed, $0004
-    dw !draw, !row*244   ; BRINSTAR
     dw !draw, !row*245
     dw !draw, !blank
     dw !draw, !row*246   ; NORFAIR
@@ -889,9 +891,9 @@ script:
     dw !draw, !row*164
     dw !draw, !row*165
     dw !draw, !blank
+    dw !draw, !row*166
     ;; Set scroll speed to 5 frames per pixel
     dw !speed, $0005
-    dw !draw, !row*166
     dw !draw, !row*167
     dw !draw, !blank
     dw !draw, !row*168
@@ -1043,8 +1045,8 @@ credits:
     !orange
     dw "     ADDITIONAL DEVELOPERS      " ;; 137
     !big
-    dw "      CHANGE        SELICRE     " ;; 138
-    dw "      change        selicre     " ;; 139
+    dw "    AQUANIGHT        CHANGE     " ;; 138
+    dw "    aquanight        change     " ;; 139
     !green
     dw "    LOGIC DATA MAIN AUTHORS     " ;; 140
     !big
@@ -1192,8 +1194,11 @@ credits:
     dw "            BEGRIMED            " ;; 260
     dw "            begrimed            " ;; 261
     !big
-    dw "      NN357        AQUANIGHT    " ;; 262
-    dw "      nn#]/        aquanight    " ;; 263
+    dw "            SELICRE             " ;; 262
+    dw "            selicre             " ;; 263
+    !big
+    dw "             NN357              " ;; 264
+    dw "             nn#]/              " ;; 265
 
     dw $0000
 assert pc() <= !bank_ce_free_space_end
