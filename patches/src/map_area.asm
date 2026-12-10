@@ -1080,6 +1080,7 @@ load_bg3_map_tilemap:
     sta $04        ; $04 <- current tilemap row index = room y coordinate - 1
     clc
     adc $07AB
+    clc
     adc #$0002
     sta $06        ; $06 <- end tilemap row index = current tilemap row index + room height + 2
 
@@ -1090,6 +1091,7 @@ tilemap_transfer_row_loop:
     sta $08        ; $08 <- current tilemap column index = room x coordinate - 1
     clc
     adc $07A9
+    clc
     adc #$0004
     sta $0A        ; $0A <- end tilemap col index = current tilemap col index + room width + 4
 
