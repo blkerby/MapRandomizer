@@ -3,7 +3,8 @@ B000 - B6FF: [FREE]
 B600 - B6FF: ; item_dots_disappear.asm
 B700 - B7BA: ; rng_fix.asm
 B800 - B9B3: ; Area FX.asm
-BA00 - BAFF: [FREE]
+BA00 - BA0B: ; fast_travel.asm (map station warp table, written by write_fast_travel_data)
+BA0C - BAFF: [FREE]
 BB00 - BC39: ; disableable_etanks.asm
 BC40 - DFFF: [FREE]
 F000 - FFFF:  Mosaic (FX data)

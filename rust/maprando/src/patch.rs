@@ -705,6 +705,10 @@ impl Patcher<'_> {
             // patches.push("spinjumprestart");
         }
 
+        if self.settings.other_settings.fast_travel {
+            patches.push("fast_travel");
+        }
+
         if self.settings.quality_of_life_settings.momentum_conservation {
             patches.push("momentum_conservation");
         }
@@ -1304,6 +1308,133 @@ impl Patcher<'_> {
             addr += name_data.len() + 1;
         }
         assert!(addr <= 0xE3D800);
+        Ok(())
+    }
+
+    // Data for fast_travel.asm: the map station warp table, and "PRESS B TO WARP" pre-rendered in the.
+    fn write_fast_travel_data(&mut self) -> Result<()> {
+        const WARP_TABLE_ADDR: usize = 0x83BA00; // warp_table in fast_travel.asm
+        const WARP_TEXT_GFX_ADDR: usize = 0xDFFC00; // must match !warp_text_gfx in fast_travel.asm
+        const WARP_TEXT_FRAME_ADDR: usize = 0xDFFE00; // must match !warp_text_frame in fast_travel.asm
+        const NUM_AREAS: usize = 6;
+        const WARP_TEXT: &str = "PRESS B TO WARP";
+        const BLANK_PIXEL_ROWS_TOP: usize = 2; // as map_area.asm
+        const BLANK_PIXEL_ROWS_BOTTOM: usize = 1;
+
+        // --- Warp table: per map area, the door that leads into that area's map station room ---
+        println!("Building map warp table...");
+        let map_room_ids = [15, 48, 87, 157, 203, 225];
+        let mut table = [0u16; NUM_AREAS];
+        for (room_idx, room) in self.game_data.room_geometry.iter().enumerate() {
+            if !map_room_ids.contains(&room.room_id) {
+                continue;
+            }
+            let area = self.map.area[room_idx];
+            if area >= NUM_AREAS {
+                bail!("Map room {} has invalid area {}", room.room_id, area);
+            }
+
+            let mut door_pairs: Vec<_> = self
+                .game_data
+                .reverse_door_ptr_pair_map
+                .iter()
+                .filter(|((room_id, _), _)| *room_id == room.room_id)
+                .map(|(_, pair)| *pair)
+                .collect();
+            door_pairs.sort();
+            door_pairs.dedup();
+            if door_pairs.len() != 1 {
+                bail!(
+                    "Map room {} has {} doors, expected 1",
+                    room.room_id,
+                    door_pairs.len()
+                );
+            }
+            let map_pair = door_pairs[0];
+
+            let mut entry_ptr = None;
+            for (src, dst, bidirectional) in &self.map.doors {
+                if *dst == map_pair {
+                    entry_ptr = src.0;
+                } else if *bidirectional && *src == map_pair {
+                    entry_ptr = dst.0;
+                }
+            }
+            let Some(entry_ptr) = entry_ptr else {
+                bail!("No door leads into map room {}", room.room_id);
+            };
+            if !(0x18000..0x20000).contains(&entry_ptr) {
+                bail!(
+                    "Door data for map room {} is outside bank $83: ${:X}",
+                    room.room_id,
+                    entry_ptr
+                );
+            }
+            if table[area] != 0 {
+                bail!("Area {} has more than one map room", area);
+            }
+            table[area] = (entry_ptr & 0xFFFF) as u16;
+        }
+        for (area, ptr) in table.iter().enumerate() {
+            self.rom
+                .write_u16(snes2pc(WARP_TABLE_ADDR + area * 2), *ptr as isize)?;
+        }
+
+        // --- PRESS B TO WARP: 32 BG3 tiles, text centred ---
+        let font = &self.game_data.room_name_font;
+        let mut char_idxs: Vec<usize> = vec![];
+        let mut total_width: usize = 0;
+        for c in WARP_TEXT.chars() {
+            let Some(&char_idx) = font.char_isv.index_by_key.get(&c) else {
+                bail!("Unrecognized warp text char: {c}");
+            };
+            total_width += font.widths[char_idx] as usize;
+            char_idxs.push(char_idx);
+        }
+        let Some(pixel_offset) = 128usize.checked_sub(total_width / 2) else {
+            bail!("Warp text is too wide for the screen");
+        };
+
+        // Tile t covers pixels 8t..8t+7; row r is bytes t*16 + r*2 (plane 0) and +1 (plane 1).
+        let mut gfx = [0u8; 0x200];
+        let mut x = pixel_offset;
+        for &char_idx in &char_idxs {
+            let glyph = &font.gfx[char_idx];
+            for row in BLANK_PIXEL_ROWS_TOP..(8 - BLANK_PIXEL_ROWS_BOTTOM) {
+                let bits = glyph[row];
+                for px in 0..8 {
+                    if bits & (0x80 >> px) == 0 {
+                        continue;
+                    }
+                    let gx = x + px;
+                    if gx < 256 {
+                        gfx[(gx / 8) * 16 + row * 2 + 1] |= 0x80 >> (gx % 8);
+                    }
+                }
+            }
+            x += font.widths[char_idx] as usize;
+        }
+        self.rom.write_n(snes2pc(WARP_TEXT_GFX_ADDR), &gfx)?;
+
+        // --- BG2 frame row, columns 1..30 (VRAM $3B01): left edge, black fill, right edge ---
+        let n = match ((pixel_offset & 0xF8) / 8).checked_sub(2) {
+            Some(n) if n >= 1 => n,
+            _ => bail!("Warp text is too wide for the frame"),
+        };
+        let mut frame: Vec<u8> = vec![];
+        for col in 1..=30usize {
+            let word: u16 = if col == n {
+                0xF030
+            } else if col > n && col < 0x1F - n {
+                0xB00F
+            } else if col == 0x1F - n {
+                0xB030
+            } else {
+                0xB031
+            };
+            frame.extend_from_slice(&word.to_le_bytes());
+        }
+        self.rom.write_n(snes2pc(WARP_TEXT_FRAME_ADDR), &frame)?;
         Ok(())
     }
 
@@ -3886,6 +4017,7 @@ pub fn make_rom(
     patcher.write_map_reveal_tiles()?;
     patcher.write_room_name_font()?;
     patcher.write_room_name_data()?;
+    patcher.write_fast_travel_data()?;
     patcher.remove_non_blue_doors()?;
     patcher.write_crash_handler(&patcher.settings.quality_of_life_settings.crash_fixes)?;
     override_music(patcher.rom)?;

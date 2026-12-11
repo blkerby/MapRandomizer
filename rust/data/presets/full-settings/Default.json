@@ -4887,6 +4887,7 @@
         "enable_major_glitches": false,
         "speed_booster": "Vanilla",
         "race_mode": false,
-        "savestate": "No"
+        "savestate": "No",
+        "fast_travel": false
     }
 }
