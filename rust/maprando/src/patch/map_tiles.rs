@@ -2691,6 +2691,159 @@ impl<'a> MapPatcher<'a> {
         Ok(())
     }
 
+    // Data for the end-of-game full map viewer (map_viewer.asm): all areas on one
+    // 72x72 grid, without area transition tiles.
+    fn write_map_viewer_data(&mut self) -> Result<()> {
+        // Addresses must match map_viewer.asm
+        const START_ADDR: usize = 0xEACF00;
+        const RECORD_COUNT_ADDR: usize = 0xEACF04;
+        const OFFSET_X_ADDR: usize = 0xEACF06;
+        const OFFSET_Y_ADDR: usize = 0xEACF12;
+        const SHIP_AREA_ADDR: usize = 0xEACF1E;
+        const MAP_ADDR: usize = 0xEACF20; // compressed
+        const MAP_END: usize = 0xEAE120;
+        const RECORDS_ADDR: usize = 0xEAE120;
+        const RECORDS_END: usize = 0xEAE980;
+        const SIZE: isize = 72;
+        const BLANK: TilemapWord = 0x001F;
+        const TOILET_ROOM_ID: RoomId = 321;
+        const LANDING_SITE_PTR: RoomPtr = 0x791F8;
+
+        let mut toilet_coords: HashSet<(AreaIdx, isize, isize)> = HashSet::new();
+        for room in &self.game_data.map_tile_data {
+            if room.room_id != TOILET_ROOM_ID {
+                continue;
+            }
+            for tile in &room.map_tiles {
+                if let Some(coords) = self.get_room_coords(
+                    room.room_id,
+                    tile.coords.0 as isize,
+                    tile.coords.1 as isize,
+                ) {
+                    toilet_coords.insert(coords);
+                }
+            }
+        }
+
+        let tiles: Vec<((AreaIdx, isize, isize), MapTile)> =
+            sorted_hashmap_iter(&self.map_tile_map)
+                .filter(|(_, tile)| {
+                    !matches!(
+                        tile.special_type,
+                        Some(MapTileSpecialType::AreaTransition(_, _))
+                            | Some(MapTileSpecialType::Black)
+                    )
+                })
+                .map(|(&key, tile)| (key, tile.clone()))
+                .collect();
+
+        let min_x = tiles.iter().map(|t| t.0.1).min().context("empty map")?;
+        let max_x = tiles.iter().map(|t| t.0.1).max().context("empty map")?;
+        let min_y = tiles.iter().map(|t| t.0.2).min().context("empty map")?;
+        let max_y = tiles.iter().map(|t| t.0.2).max().context("empty map")?;
+        let width = max_x - min_x + 1;
+        let height = max_y - min_y + 1;
+        if width > SIZE || height > SIZE {
+            bail!("Full map is {width}x{height} tiles; map viewer maximum is {SIZE}x{SIZE}");
+        }
+        // World coordinate + shift = viewer grid coordinate (map centered on the grid)
+        let shift_x = (SIZE - width) / 2 - min_x;
+        let shift_y = (SIZE - height) / 2 - min_y;
+
+        let mut grid = vec![BLANK; (SIZE * SIZE) as usize];
+        let mut owner: Vec<Option<AreaIdx>> = vec![None; (SIZE * SIZE) as usize];
+        // Two passes, so that other rooms stay on top of the Toilet:
+        for toilet_pass in [false, true] {
+            for &(key, ref tile) in &tiles {
+                if toilet_coords.contains(&key) != toilet_pass {
+                    continue;
+                }
+                let (area, x, y) = key;
+                let i = ((y + shift_y) * SIZE + x + shift_x) as usize;
+                if toilet_pass && owner[i].is_some() {
+                    continue;
+                }
+                let word = self.index_tile(tile.clone(), None)?;
+                grid[i] = (word & !0x1C00) | ((area as TilemapWord) << 10);
+                owner[i] = Some(area);
+            }
+        }
+        let map_bytes: Vec<u8> = grid.iter().flat_map(|word| word.to_le_bytes()).collect();
+        let compressed = lznint::compress(&map_bytes);
+        let max_size = MAP_END - MAP_ADDR;
+        println!(
+            "map viewer: compressed map is {} of {} bytes",
+            compressed.len(),
+            max_size
+        );
+        if compressed.len() > max_size {
+            bail!(
+                "map viewer: compressed map is {} bytes; maximum is {max_size}",
+                compressed.len()
+            );
+        }
+        self.rom.write_n(snes2pc(MAP_ADDR), &compressed)?;
+
+        // Item and door records, in the same priority order as the pause map
+        let mut data_ptr = snes2pc(RECORDS_ADDR);
+        let mut count = 0;
+        for (area, data) in self.dynamic_tile_data.clone().iter().enumerate() {
+            for &(item_idx, _room_id, ref tile) in data {
+                let x = tile.coords.0 as isize + shift_x;
+                let y = tile.coords.1 as isize + shift_y;
+                if !(0..SIZE).contains(&x) || !(0..SIZE).contains(&y) {
+                    bail!("map viewer: dynamic tile outside of the map");
+                }
+                let i = (y * SIZE + x) as usize;
+                if owner[i] != Some(area) {
+                    continue;
+                }
+                if data_ptr + 6 > snes2pc(RECORDS_END) {
+                    bail!("map viewer: too many item/door records");
+                }
+                let word = self.index_tile(tile.clone(), None)?;
+                let word = (word & !0x1C00) | ((area as TilemapWord) << 10);
+                self.rom.write_u8(data_ptr, (item_idx as isize) >> 3)?;
+                self.rom
+                    .write_u8(data_ptr + 1, 1 << ((item_idx as isize) & 7))?;
+                self.rom.write_u16(data_ptr + 2, (i * 2) as isize)?;
+                self.rom.write_u16(data_ptr + 4, word as isize)?;
+                data_ptr += 6;
+                count += 1;
+            }
+        }
+        self.rom.write_u16(snes2pc(RECORD_COUNT_ADDR), count)?;
+
+        // Area origins on the viewer grid, for looking up explored bits
+        for area in 0..NUM_AREAS {
+            let x = (self.area_offset_x[area] + shift_x) as i16 as u16;
+            let y = (self.area_offset_y[area] + shift_y) as i16 as u16;
+            self.rom
+                .write_u16(snes2pc(OFFSET_X_ADDR) + area * 2, x as isize)?;
+            self.rom
+                .write_u16(snes2pc(OFFSET_Y_ADDR) + area * 2, y as isize)?;
+        }
+
+        // Initial camera: centered on the ship, which is at (4, 4) in Landing Site
+        let ship_room_idx = self.game_data.room_idx_by_ptr[&LANDING_SITE_PTR];
+        let (ship_x, ship_y) = if self.map.room_mask[ship_room_idx] {
+            let (x, y) = self.map.rooms[ship_room_idx];
+            (x as isize + 4 + shift_x, y as isize + 4 + shift_y)
+        } else {
+            (SIZE / 2, SIZE / 2)
+        };
+        let camera_x = (ship_x * 8 + 4 - 128).clamp(0, SIZE * 8 - 256);
+        let camera_y = (ship_y * 8 + 4 - 112).clamp(0, SIZE * 8 - 224);
+        self.rom.write_u16(snes2pc(START_ADDR), camera_x)?;
+        self.rom.write_u16(snes2pc(START_ADDR) + 2, camera_y)?;
+
+        // Area whose explored bits are still in the working copy ($07F7) at the end
+        let ship_area = self.map.area[ship_room_idx];
+        self.rom
+            .write_u16(snes2pc(SHIP_AREA_ADDR), ship_area as isize)?;
+        Ok(())
+    }
+
     fn write_double_item_table(
         &mut self,
         area_data: &[Vec<(ItemIdx, RoomId, MapTile)>],
@@ -3457,6 +3610,7 @@ impl<'a> MapPatcher<'a> {
         }
         self.sort_dynamic_tile_data()?;
         self.write_dynamic_tile_data(&self.dynamic_tile_data.clone())?;
+        self.write_map_viewer_data()?;
         if self.settings.quality_of_life_settings.animated_tiles {
             self.write_double_item_table(&self.dynamic_tile_data.clone())?;
         }
