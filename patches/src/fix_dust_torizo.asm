@@ -8,7 +8,7 @@
 arch 65816
 
 !bank_A9_free_space_start = $A9FE00
-!bank_A9_free_space_end = $A9FF50
+!bank_A9_free_space_end = $A9FF56
 
 ; RAM usage:
 !ram_vram_table = $7ef502 ; to $7ef576, VRAM write table
@@ -73,6 +73,11 @@ new_func:
 org !bank_A9_free_space_start
 ; set initial write count and copy data to RAM
 init_cnt:
+    lda #$ffff          ; clear any stale Samus/enemy collision list on statue init (room load):
+    sta $182c           ; If samus spawns in this room from a new game the values are still 0 from the bootloop ram clear which match the enemies collision index
+    sta $182e           ; and make it crumble without touching it.
+    sta $1830           ; they are set to FFFF when entering the room normally.
+    sta $1832           
     lda #$0002          ; do 2 vram writes initially (odd+even frame)
     sta !ram_write_cnt
     phy
