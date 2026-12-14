@@ -3,6 +3,10 @@ $9B: decompression.asm
 $CF: vanilla_bugfixes.asm (used by crash dialogues to prevent unpause from resetting gamestate.)
 $09EC: number of disabled ETanks (saved to SRAM)
 $0A1A: previous reserve health (reserve_hud.asm)
+$1C21: fast_travel.asm: can warp (pause menu opened from a map station)
+$1F4B: fast_travel.asm: warp destination area
+$1F4D: fast_travel.asm: warp pending (0 = none, 1 = dissolving/loading, 2 = mosaic fade-in)
+$1F4F: fast_travel.asm: PRESS B TO WARP text state (low byte: 0/1/2, high byte: area shown)
 $1F5B: map area (like $079F)
 $1F5D: [free].
 $1F60: fast_reload.asm

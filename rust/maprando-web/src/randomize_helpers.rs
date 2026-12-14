@@ -247,6 +247,9 @@ impl SeedHeaderTemplate<'_> {
         if other_settings.all_enemies_respawn {
             game_variations.push("All enemies respawn");
         }
+        if other_settings.fast_travel {
+            game_variations.push("Fast travel between map stations enabled");
+        }
         match other_settings.savestate {
             SaveState::No => {}
             SaveState::Limited => game_variations.push("Limited save states"),

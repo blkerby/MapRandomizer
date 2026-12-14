@@ -360,6 +360,7 @@ fn get_settings(scenario: &Scenario) -> Result<RandomizerSettings> {
             enable_major_glitches: false,
             race_mode: false,
             savestate: maprando::settings::SaveState::No,
+            fast_travel: false,
         },
         debug: false,
     })

@@ -1,1 +1,2 @@
 F4B0 - F4C8: ; vanilla_bugfixes.asm
+F4C9 - F5FF: ; fast_travel.asm
