@@ -16,7 +16,8 @@ incsrc "constants.asm"
 !bank_df_free_space_end = $dff59f
 
 !bank_ea_free_space_start = $eab300
-!bank_ea_free_space_end = $eac7c6
+!bank_ea_free_space_end = $eac820
+!map_viewer_select = $eac820        ; must match !viewer_code_start in map_viewer.asm
 
 !stats_table_bank = $ea
 !collected_beams = $09a8
@@ -59,18 +60,18 @@ stats_handler:
     ; check game is done drawing everything, if not return.
     lda !stats_game_finished
     beq .done
-    ; L / R newly pressed: toggle stars
+    ; SELECT newly pressed: toggle stars
     lda.b $8F
-    and.w #$0030                    ; R = $0010, L = $0020
-    beq .select
+    and.w #$2000
+    beq .change
     lda.w $1A05
     eor.w #$0001
     sta.w $1A05
 
-.select:
-    ; SELECT newly pressed
+.change:
+    ; L / R newly pressed: change screen (map_viewer.asm picks the screen from $8F)
     lda.b $8F
-    and.w #$2000
+    and.w #$0030                    ; R = $0010, L = $0020
     beq .done
     ; forced blank on
     sep #$20
@@ -89,7 +90,7 @@ stats_handler:
     sta.l !stats_palette_upload
 
 .screen:
-    jsl update_stats_screen         ; flips the screen variable and uploads that screen
+    jsl !map_viewer_select          ; picks the screen, then update_stats_screen draws it
     jsl $808338                     ; wait for nmi (vblank is off so we have time for transfers to finish)
     ; forced blank off
     sep #$20
@@ -131,7 +132,7 @@ digits_8x8_4bpp:
   db $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00  ; 2
   db $00,$7E,$3C,$C3,$66,$99,$1C,$E3,$06,$F9,$66,$99,$3C,$C3,$00,$7E
   db $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00  ; 3
-  db $00,$1E,$0C,$32,$1C,$63,$36,$C9,$7E,$81,$06,$F9,$06,$09,$00,$0F
+  db $00,$1E,$0C,$32,$1C,$62,$2C,$D2,$4C,$B3,$7E,$81,$0C,$F3,$00,$1E
   db $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00  ; 4
   db $00,$FF,$7E,$81,$60,$9F,$7C,$83,$06,$F9,$66,$99,$3C,$C3,$00,$7E
   db $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00  ; 5
@@ -145,7 +146,7 @@ digits_8x8_4bpp:
   db $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00  ; 9
   db $00,$FF,$66,$99,$6C,$93,$18,$E7,$36,$C9,$66,$99,$00,$FF,$00,$00  
   db $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00  ; %
-  db $00,$0F,$06,$19,$0C,$33,$18,$26,$18,$64,$30,$CC,$60,$98,$00,$F0
+  db $00,$07,$02,$0D,$04,$1B,$08,$36,$10,$6C,$20,$D8,$40,$B0,$00,$E0
   db $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00  ; /
 
 ; lowercase a-z, 8x8,
@@ -464,6 +465,7 @@ stats_screen_table2:
   for i = 0..$39C : dw $0000 : endfor
   
 update_stats_screen:
+assert update_stats_screen == $eac170   ; map_viewer.asm jumps here
     php
     rep #$30
     phb
@@ -497,13 +499,15 @@ update_stats_screen:
 .queue:
     plb
     ldx.w $0330
-    lda.w #$0220 : sta.w $00D0,x
-    lda.w #$34E0 : sta.w $00D2,x
+    lda.w #$0700 : sta.w $00D0,x    ; the whole 32x28 screen buffer ($7E:3000) ...
+    lda.w #$3000 : sta.w $00D2,x
     sep #$20
     lda.b #$7E : sta.w $00D4,x
     rep #$20
-    lda.w #$4E70 : sta.w $00D5,x
+    lda.w #$4C00 : sta.w $00D5,x    ; ... to the tilemap at VRAM $4C00
     txa : clc : adc.w #$0007 : sta.w $0330
+    jsl $808338                     ; stay in forced blank for two more frames, so the
+    jsl $808338                     ; transfers are finished before the screen is shown
     plp
     rtl
 
@@ -752,16 +756,13 @@ stats_report_table:
     
 ; Needs DB = $7E and 16-bit A/X/Y. Clobbers A, X, Y
 stats_draw_items:
-    lda.l $8BE71B : tay             ; missiles
-    lda.w $09C8 : jsr stats_quotient
+    lda.w $09C8                     ; missiles, maximum
     ldy.w #$352E : jsr stats_draw_count
 
-    lda.l $8BE71D : tay             ; supers
-    lda.w $09CC : jsr stats_quotient
+    lda.w $09CC                     ; supers, maximum
     ldy.w #$356E : jsr stats_draw_count
 
-    lda.l $8BE71F : tay             ; power bombs
-    lda.w $09D0 : jsr stats_quotient
+    lda.w $09D0                     ; power bombs, maximum
     ldy.w #$35AE : jsr stats_draw_count
 
     lda.l $8BE717 : tay             ; E tanks, including disabled
@@ -769,7 +770,7 @@ stats_draw_items:
     clc : adc.w !num_disabled_etanks
     ldy.w #$35EE : jsr stats_draw_count
 
-    lda.l $8BE719 : tay             ; reserves
+    lda.l $8BE719 : tay             ; reserve tanks (a count, like E tanks)
     lda.w $09D4 : jsr stats_quotient
     ldy.w #$362E : jsr stats_draw_count
 
@@ -824,13 +825,43 @@ stats_quotient:
     txa
     rts
 
-; right-aligned in two tiles, capped at 99
+; A = 0-999 (capped), Y = buffer address of the tens tile. Right-aligned, the
+; hundreds tile is the one before it and the ones tile the one after it.
 stats_draw_count:
-    cmp.w #100
+    cmp.w #1000
     bcc .draw
-    lda.w #99
+    lda.w #999
 .draw:
-    jmp stats_draw_lead
+    dey : dey                       ; Y = hundreds tile
+    sta.l $004204
+    sep #$20
+    lda.b #100 : sta.l $004206
+    rep #$20
+    nop : nop : nop : nop : nop : nop : nop : nop
+    lda.l $004214 : pha             ; hundreds
+    lda.l $004216                   ; 0-99
+    jsr stats_split                 ; A = tens, $4216 = ones
+    tax                             ; X = tens
+    lda.l $004216 : asl
+    phx : tax
+    lda.l stats_digits,x : sta.w $0004,y
+    plx
+    lda $01,s                       ; hundreds
+    beq .no_hundreds
+    asl
+    phx : tax
+    lda.l stats_digits,x : sta.w $0000,y
+    plx
+    bra .tens
+.no_hundreds:
+    cpx.w #$0000
+    beq .done                       ; tens is zero as well: leave it blank
+.tens:
+    txa : asl : tax
+    lda.l stats_digits,x : sta.w $0002,y
+.done:
+    pla                             ; drop hundreds
+    rts
 
 ; A = 0-100, left-aligned. Out: Y = next tile
 stats_draw_number:

@@ -1,6 +1,7 @@
 ;;; Full map viewer (third end-of-game stats screen)
 ;;;
-;;; Order: end screen -> stats 1 -> stats 2 -> map -> stats 1 ...
+;;; Screens: end screen -> stats 1 <-> stats 2 <-> map (L/R, wraps around).
+;;; Select toggles the stars on the stats screens and does nothing on the map.
 ;;; D-pad scrolls. NMI and IRQ are off while the viewer runs, so it owns the PPU
 ;;; and the game's NMI puts registers, palettes and scrolls back afterwards.
 ;;; VRAM $0000-$3FFF is overwritten and not restored. The stats screens use
@@ -13,7 +14,7 @@
 arch snes.cpu
 lorom
 
-!viewer_code_start = $EAC7C6      ; must match stats_screens.asm
+!viewer_code_start = $EAC820      ; must match stats_screens.asm
 !viewer_code_end   = $EACF00
 
 ; Data written by map_tiles.rs (fn write_map_viewer_data), addresses must match
@@ -37,6 +38,7 @@ lorom
 !row_buffer = $7F2980             ; 64 words
 !tile_used  = $7F2A00             ; $400 bytes, nonzero = slot keeps its graphics
 !tile_remap = $7F2E00             ; 768 words, tile -> tinted copy slot, 0 = none
+!exit_dir   = $7F3400             ; word: nonzero if the map was left with R, 0 for L
 
 !map_cells      = 72
 !cam_max_x      = 320             ; 72*8 - 256
@@ -72,20 +74,42 @@ lorom
 
 org !viewer_code_start
 
-; Replaces "jsl update_stats_screen" in stats_handler (called in forced blank)
+; Replaces "jsl update_stats_screen" in stats_handler (called in forced blank when
+; L or R was newly pressed, $8F). Order: stats 1 (var 1), stats 2 (var 0), map.
+; update_stats_screen flips the screen variable, so this sets it to the opposite
+; of the screen that should be shown, or leaves it alone for a plain flip.
 map_viewer_select:
     php
     rep #$30
-    lda.l !stats_palette_upload     ; set to 1 by stats_handler on the first Select
+    lda.l !stats_palette_upload     ; set to 1 by stats_handler on the first press
     cmp.w #$0002
-    bne .first                      ; first Select: no map before stats screen 1
+    bne .first                      ; first press: stats 1, no map
+    lda.b $8F
+    and.w #$0010
+    bne .next                       ; R
+    lda.l !stats_screen_var         ; L: previous screen
+    bne .map                        ; from stats 1: wrap around to the map
+    bra .done                       ; from stats 2: stats 1
+.next:
     lda.l !stats_screen_var
-    bne .done                       ; leaving stats screen 1: go to screen 2
-    jsr map_viewer                  ; leaving stats screen 2: show the map first
+    bne .done                       ; from stats 1: stats 2
+.map:                               ; from stats 2 (R) or stats 1 (L)
+    jsr map_viewer
+    lda.l !exit_dir
+    beq .back
+    lda.w #$0000                    ; R: stats 1 (the flip makes the variable 1)
+    bra .set
+.back:
+    lda.w #$0001                    ; L: stats 2 (the flip makes the variable 0)
+.set:
+    sta.l !stats_screen_var
     bra .done
 .first:
     lda.w #$0002                    ; stats_handler only checks for nonzero
     sta.l !stats_palette_upload
+    stz.w $00B3                     ; BG1/2/3 Y scroll: the credits scroll leaves these
+    stz.w $00B7                     ; set until the next NMI, which would show the
+    stz.w $00BB                     ; report shifted down for a moment
 .done:
     plp
     jml !update_stats_screen        ; returns to stats_handler
@@ -675,7 +699,7 @@ viewer_dma_64:                      ; A = source (bank $7F), X = VRAM word addre
     rep #$20
     rts
 
-; Runs until Select is newly pressed
+; Runs until L or R is newly pressed, then sets exit_dir
 viewer_loop:
 .frame:
     sep #$20
@@ -715,15 +739,17 @@ viewer_loop:
 
     rep #$20
     lda.w $4218 : sta !pad_cur
-    cmp.l !reload_button_combo      ; exact match, checked before Select
+    cmp.l !reload_button_combo      ; exact match, checked before L and R
     bne .no_reset
     jmp viewer_reset
 .no_reset:
     lda !pad_prev
     eor.w #$FFFF
     and !pad_cur
-    and.w #$2000                    ; Select
+    and.w #$0030                    ; L or R
     beq .move
+    and.w #$0010                    ; R
+    sta.l !exit_dir
     rts
 
 .move:
