@@ -489,18 +489,15 @@ function gameVariationChanged() {
 }
 function initializeSpoilerToken() {
     if (localStorage["spoilerToken"] === undefined) {
-        let result = '';
-        const length = 80;
-        const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-        const charactersLength = characters.length;
-        let counter = 0;
-        while (counter < length) {
-            result += characters.charAt(Math.floor(Math.random() * charactersLength));
-            counter += 1;
-        }
-        localStorage["spoilerToken"] = result;
+        const bytes = new Uint8Array(40);
+        crypto.getRandomValues(bytes);
+        localStorage["spoilerToken"] = Array.from(
+            bytes,
+            b => b.toString(16).padStart(2, "0")
+        ).join("");
     }
-    document.getElementById("spoilerToken").value = localStorage["spoilerToken"];
+    document.getElementById("spoilerToken").value =
+        localStorage["spoilerToken"];
 }
 function checkOtherOptions() {
     if (document.getElementById("wallJumpCollectible").checked ||

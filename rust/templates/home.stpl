@@ -4,7 +4,7 @@
     <% include!("common/header.stpl"); %>
     <meta name="keywords" content="Super Metroid, Map Randomizer, Map Rando, Map, Randomizer">
     <meta name="description" content="After planet Zebes exploded, Mother Brain put it back together again but arranged it differently this time.">
-    <title>Super Metroid Map Rando</title>
+    <title>Classic Map Rando</title>
     </head>
     <body>
     <% include!("common/navbar.stpl"); %>
@@ -16,14 +16,14 @@
         <div class="row my-4">
         <p><b>Note</b>: This is the development version of the site. Check out the <a href="/releases">Releases</a> tab to see what's new.
         New features may not yet be well-tested, so bugs are likely. If you notice any issues, please let us know in the
-        <a href="https://discord.gg/Gc99YV2ZcB">Discord</a>. Alternatively, return to the <a href="https://maprando.com">stable version</a>
-        of the site.
+        <a href="https://discord.gg/kawyGMq9Yv">Discord</a>. For the latest original Map Randomizer release, visit <a href="https://maprando.com">maprando.com</a>.
         </p>
         </div>
         <% } %>
         <div class="row align-items-center rounded-3 border shadow-lg mx-1 my-4 p-0">
             <div class="col-lg-8 p-4">
-                <h2 class="fw-bold">Super Metroid Map Rando</h2>
+                <h2 class="fw-bold">Classic Map Rando</h2>
+                <p class="text-body-secondary fw-semibold">Your game. Your version. Your challenge.</p>
                 <p class="lead">After planet Zebes exploded, Mother Brain put it back together again but arranged 
                 it differently this time.</p>
                 <p class="lead">Can you find the items needed to defeat Mother Brain and restore peace to the galaxy?</p>
@@ -39,13 +39,31 @@
     <div class="container col-xxl-10">
         <div class="row mx-2 mt-5 mb-3 justify-content-center">
             <div class="col-lg-8">
+                <h3>Our mission</h3>
+                <p>Classic Map Rando exists to preserve the history of Super Metroid Map Randomizer and give players the freedom to choose the version they enjoy most. All original creators and contributors retain their credit. Our goal is preservation, accessibility, and player choice.</p>
+
+                <p>Classic Map Rando is an independent preservation project built upon the work of the original Map Randomizer developers and contributors.</p>
+
+                <p>
+                    <a href="https://github.com/blkerby/MapRandomizer">Original Map Randomizer</a>
+                    &middot;
+                    <a href="https://maprando.com">Current Map Rando</a>
+                </p>
+
+                <hr>
+
+                <h3>Privacy</h3>
+                <p>We use a randomly generated browser identifier stored locally in your browser to measure site usage and successful seed generation. Our private usage database does not store IP addresses. Cloudflare provides website connectivity and security and processes network requests.</p>
+
+                <hr>
+
                 <h3>Important tips</h3>
                 <ul>
                     <li>Saves are fast. Save often, to avoid losing progress.
                     <li>Don't go a way you can't come back from, except as a last resort.
                     <li>Before giving up, check the spoiler map to see what the game intended.
-                    <li>This game can be challenging. There is a community happy to help. Find us on
-                        <a href="https://discord.gg/Gc99YV2ZcB">Discord</a>!
+                    <li>This game can be challenging. There is a community happy to help. Find the Classic Map Rando community on
+                        <a href="https://discord.gg/kawyGMq9Yv">Discord</a>!
                 </ul>
             </div>
         </div>

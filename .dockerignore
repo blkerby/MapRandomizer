@@ -1,2 +1,11 @@
 .git
 rust/target/
+my-seeds/
+analytics/
+**/target/
+**/*.log
+**/*.before-*
+**/*.original
+**/*.deterministic-tested
+**/*.sfc
+**/*.smc

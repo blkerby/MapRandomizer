@@ -48,11 +48,11 @@
                 }
                 </style>
                 <img id="github-icon" style="height:20px;opacity:0.9;" class="m-1">
-                GitHub
+                Original Project
             </a>
         </li>
         <li class="nav-item">
-            <a class="nav-link" href="https://discord.gg/Gc99YV2ZcB">
+            <a class="nav-link" href="https://discord.gg/kawyGMq9Yv">
                 <style>
                 html[data-bs-theme=light] img#discord-icon {
                   content:url("/static/discord-black.svg")
@@ -62,7 +62,7 @@
                 }
                 </style>
                 <img id="discord-icon" style="height:20px;opacity:0.75;" class="m-1">
-                Discord
+                Community Discord
             </a>
         </li>
         <li class="nav-item dropdown">

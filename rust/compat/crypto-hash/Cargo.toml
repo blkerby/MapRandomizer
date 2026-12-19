@@ -1,0 +1,9 @@
+[package]
+name = "crypto-hash"
+version = "0.3.4"
+edition = "2021"
+
+[dependencies]
+sha2 = "=0.10.6"
+md-5 = "=0.10.6"
+hex = "=0.3.2"

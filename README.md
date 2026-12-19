@@ -2,91 +2,172 @@
 
 This repository is a clone of the map rando project, version 113, which randomly rearranges how the Super Metroid rooms connect to each other, creating fresh randomized worlds for players to explore. You can play a 113 seed at [Classic Map Rando](https://classicmaprando.com).
 
+## Classic Map Rando
+
+Classic Map Rando is an independent preservation project.
+
+**Your game. Your version. Your challenge.**
+
+Our goal is preservation, accessibility, and player choice,
+while respecting the original creators and contributors.
+
+- Original project: https://github.com/blkerby/MapRandomizer
+- Latest original release: https://maprando.com
+- Classic website: https://classicmaprando.com
+- Community Discord: https://discord.gg/kawyGMq9Yv
+
 ## Development
 
-- Run the web service using Docker
-- Run the web service using Cargo
-- Run the CLI using Cargo
+### Requirements
 
-### Using Windows
+- Git
+- Docker Engine with BuildKit
+- Docker Compose v2
+- Internet access during the initial build
+- A legally obtained, compatible Super Metroid ROM
 
-If you are running on Windows, be sure to enable symlinks in Git before cloning the repository:
+The Docker build uses Rust 1.100 and Debian Bookworm.
 
-```sh
-git config --global core.symlinks true
-```
+### Windows users
 
-You likely also need to enable "Developer Mode" in Windows settings in order for Git to have permissions to create symlinks.
+Enable Git symlinks before cloning:
+
+    git config --global core.symlinks true
+
+Windows Developer Mode may also be required.
 
 ### Clone the repository
 
-Clone the repository:
+    git clone --recurse-submodules https://github.com/a-hdez/MapRando-v113.git
+    cd MapRando-v113
 
-```sh
-git clone --recurse-submodules https://github.com/blkerby/MapRandomizer
-cd MapRandomizer
-```
+For an existing checkout:
 
-### Run the web service using Docker
+    git submodule update --init --recursive
 
-Install [Docker](https://docs.docker.com/get-docker/) if it is not already installed on your system. 
+### Build and run
 
+On Linux, prepare the runtime directories:
 
-#### Docker Compose build and run
+    mkdir -p my-seeds analytics
+    chmod 700 my-seeds analytics
 
-```sh
-docker-compose up --build
-```
+Create the local configuration:
 
-#### Manual Docker build and run
+    printf 'HOST_UID=%s\nHOST_GID=%s\nHOST_PORT=8080\n' "$(id -u)" "$(id -g)" > .env
 
-Build the Docker image:
+Build and start the application:
 
-```sh
-docker build . -t map-rando
-```
+    docker compose up --build -d
+
+Depending on your Docker installation, sudo may be required.
+
+Open http://localhost:8080 in your browser.
+
+### Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| HOST_UID | 1000 | Container user ID |
+| HOST_GID | 1000 | Container group ID |
+| HOST_PORT | 8080 | Local HTTP port |
+
+The default configuration binds only to localhost.
+
+The supplied Compose configuration includes a read-only
+container filesystem, dropped Linux capabilities, resource
+limits, bounded logs, and writable runtime mounts.
+
+These are baseline protections, not a complete public
+hosting security architecture.
+
+### Runtime data
+
+- my-seeds/: Generated seed data
+- analytics/: Private SQLite usage database
+
+Both directories must be writable by the container user.
+Runtime data must not be committed or publicly served.
+Back up these directories separately when needed.
+
+### Service management
+
+    docker compose ps
+    docker compose logs --tail 100
+    docker compose stop
+    docker compose start
+    docker compose down
+
+Rebuild after source changes:
+
+    docker compose up --build -d
+
+### Application options
+
+- --seed-repository-url file:my-seeds
+- --seed-repository-url mem
+- --debug
+- --static-visualizer
+- --parallelism
+- --dev
+- --help
+
+The Docker image defines the application entrypoint.
+Do not repeat the executable name in container arguments.
+
+In-memory seed storage is lost when the process exits.
+Google Cloud Storage support has been removed.
+
+### Native Cargo development
+
+Docker Compose is the recommended and tested deployment method.
+
+Install the Rust toolchain and download the original map pools:
+
+    cd maps
+    wget https://storage.googleapis.com/super-metroid-map-rando/maps/v113-tame.tgz
+    tar xfz v113-tame.tgz && rm v113-tame.tgz
+    wget https://storage.googleapis.com/super-metroid-map-rando/maps/v110c-wild.tgz
+    tar xfz v110c-wild.tgz && rm v110c-wild.tgz
+    cd ..
 
 Run the web service:
 
-```sh
-docker run -p 0.0.0.0:8080:8080 map-rando /rust/maprando-web --seed-repository-url mem
-```
+    cd rust
+    cargo run --locked --bin maprando-web -- --seed-repository-url mem
 
-Open a browser and navigate to [localhost:8080](http://localhost:8080) and you should see your locally running copy of the [Map Rando website](https://maprando.com).
+The analytics implementation uses the absolute database path
+/rust/analytics/stats.sqlite3. Native deployments must provide
+that writable location or adapt the analytics configuration.
 
-With the option "--seed-repository-url mem", any randomized seeds that you generate are stored in memory. You can also use "--seed-repository-url file:my-seeds" to store the seed data as local files under "my-seeds", where you could inspect the data.
+The original development CLI can be invoked from rust/:
 
-### Run the web service using Cargo
+    cargo run --locked --bin maprando-cli -- --map ../maps/v110c-wild/10000.json --input-rom YOUR-PATH-TO-VANILLA-ROM --output-rom OUTPUT-ROM-FILENAME
 
-Building and running locally using Cargo is generally faster than using Docker, as you can take advantage of incremental compilation.
+Native Cargo operation and the development CLI have not
+been independently verified for this contribution.
 
-Install the stable Rust toolchain (e.g. using [rustup](https://rustup.rs/)).
+## Privacy
 
-After cloning the GitHub repository, download and extract the randomized map pools:
+The application uses a randomly generated browser identifier
+stored locally in the browser to measure visits and successful
+seed generation.
 
-```sh
-cd maps
-wget https://storage.googleapis.com/super-metroid-map-rando/maps/v113-tame.tgz
-tar xfz v113-tame.tgz && rm v113-tame.tgz
-wget https://storage.googleapis.com/super-metroid-map-rando/maps/v110c-wild.tgz
-tar xfz v110c-wild.tgz && rm v110c-wild.tgz
-cd ..
-```
+The analytics database records browser identifiers, timestamps,
+and successful seed identifiers. It has no IP address fields.
+Request headers and peer addresses are no longer collected
+in generated seed metadata.
 
-Run the web service:
+Browser identifiers are not verified identities or unique people.
 
-```sh
-cd rust
-cargo run --bin maprando-web -- --seed-repository-url mem
-```
+Hosting providers and reverse proxies may independently
+process or retain network information.
 
-### Run the CLI using Cargo
+## License and attribution
 
-As an alternative to using the web service, a CLI tool can also be used to generate a seed,  to get results with fewer steps. At the moment, the CLI tool has many randomization options hard-coded into it and is intended for development rather than general use.
+The original MIT license and copyright notices are retained.
+Separate submodules and third-party assets may have their
+own licensing requirements.
 
-After cloning the GitHub repository and downloading/extracting the maps (as above), run the CLI tool like this:
-
-```sh
-cd rust
-cargo run --bin maprando-cli -- --map ../maps/v110c-wild/10000.json --input-rom YOUR-PATH-TO-VANILLA-ROM --output-rom OUTPUT-ROM-FILENAME
-```
+See CHANGELOG-CLASSIC.md for contribution details and
+validation limitations.

@@ -20,3 +20,12 @@ patches/ips/items_test*.ips
 **/perf.data
 **/out.perf-folded
 compressed_data/
+
+# Classic Map Rando runtime data
+/analytics/
+/my-seeds/*
+!/my-seeds/.gitkeep
+.env
+**/*.before-*
+**/*.original
+**/*.deterministic-tested

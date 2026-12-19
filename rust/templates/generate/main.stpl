@@ -241,3 +241,4 @@
     <% include!("scripts.stpl"); %>
     </body>
 </html>
+<script defer src="/static/analytics.js"></script>

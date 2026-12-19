@@ -3,7 +3,7 @@
     <head>
     <% include!("common/header.stpl"); %>
     <meta name="keywords" content="Super Metroid, Map Randomizer, Map Rando, Map, Randomizer">
-    <title>About - Super Metroid Map Rando</title>
+    <title>About - Classic Map Rando</title>
     </head>
     <body>
     <% include!("common/navbar.stpl"); %>
@@ -12,7 +12,15 @@
     </script>
     <div class="container col-lg-9 col-xl-7 col-xxl-6">
 
-    <h3 class="my-3">About Map Rando</h3>
+    <h3 class="my-3">About Classic Map Rando</h3>
+
+    <p>Classic Map Rando is an independent project dedicated to preserving historical versions of Super Metroid Map Randomizer. Our goal is to keep these versions accessible while respecting the work of their original creators and contributors.</p>
+
+    <p>For the latest official version, visit <a href="https://maprando.com">maprando.com</a>.</p>
+
+    <hr>
+
+    <h3 class="my-3">About the original Map Rando</h3>
 
     <p>Super Metroid Map Rando randomly arranges the rooms of the classic SNES game Super Metroid while ensuring they fit together in a geometrically consistent way. The in-game map accurately reflects the arrangement of the rooms, allowing players to track and make sense of the randomized world as they explore. Finding and activating map stations will help the player gain more information to decide where to go.</p>
 
@@ -53,9 +61,9 @@
     It is also possible to play Map Rando without the map randomization, by selecting "Vanilla map" under
     "Other options" on the <a href="/generate">Generate</a> page.</p>
 
-    <p>Work is still on-going to improve the accessibility of Map Rando and to create more resources to help new players.
-    There's a <a href="https://discord.gg/Gc99YV2ZcB">Discord</a> community that's happy to help and where players can
-    provide feedback and suggestions for future development.
+    <p>Join the <a href="https://discord.gg/kawyGMq9Yv">Classic Map Rando Discord</a> to share seeds, organize races,
+    get gameplay assistance, report issues, and request historical versions of Map Rando.
+    Community feedback will help guide our preservation efforts.
     </p>
 
     <hr>

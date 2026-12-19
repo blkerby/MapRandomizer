@@ -1,10 +1,13 @@
+#[path = "support/analytics.rs"]
+mod analytics;
+
 use std::path::Path;
 use std::thread;
 use std::time::SystemTime;
 
-use actix_easy_multipart::bytes::Bytes;
-use actix_easy_multipart::text::Text;
-use actix_easy_multipart::{MultipartForm, MultipartFormConfig};
+use actix_multipart::form::bytes::Bytes;
+use actix_multipart::form::text::Text;
+use actix_multipart::form::{MultipartForm, MultipartFormConfig};
 use actix_web::http::header::{
     self, CacheControl, CacheDirective, ContentDisposition, DispositionParam, DispositionType,
 };
@@ -254,6 +257,7 @@ async fn generate(app_data: web::Data<AppData>) -> impl Responder {
 
 #[derive(MultipartForm)]
 struct RandomizeRequest {
+    visitor_id: Option<Text<String>>,
     rom: Bytes,
     preset: Option<Text<String>>,
     shinespark_tiles: Text<f32>,
@@ -750,6 +754,10 @@ async fn logic_tech(info: web::Path<(String,)>, app_data: web::Data<AppData>) ->
 #[get("/seed/{name}/")]
 async fn view_seed(info: web::Path<(String,)>, app_data: web::Data<AppData>) -> impl Responder {
     let seed_name = &info.0;
+    if !maprando::seed_repository::valid_seed_name(seed_name) {
+        return HttpResponse::NotFound().finish();
+    }
+
     let (seed_header, seed_footer, unlocked_timestamp_str, spoiler_token) = futures::join!(
         app_data
             .seed_repository
@@ -768,7 +776,7 @@ async fn view_seed(info: web::Path<(String,)>, app_data: web::Data<AppData>) -> 
     let spoiler_token_prefix = if spoiler_token.is_empty() {
         "".to_string()
     } else {
-        spoiler_token[0..16].to_string()
+        spoiler_token.chars().take(16).collect::<String>()
     };
     match (seed_header, seed_footer) {
         (Ok(header), Ok(footer)) => {
@@ -809,11 +817,26 @@ async fn unlock_seed(
     app_data: web::Data<AppData>,
 ) -> impl Responder {
     let seed_name = &info.0;
-    let seed_spoiler_token = app_data
+    if !maprando::seed_repository::valid_seed_name(seed_name) {
+        return HttpResponse::NotFound().finish();
+    }
+
+    if req.spoiler_token.len() != 80 ||
+        !req.spoiler_token.bytes().all(
+            |b| b.is_ascii_alphanumeric()
+        )
+    {
+        return HttpResponse::Forbidden().finish();
+    }
+
+    let seed_spoiler_token = match app_data
         .seed_repository
         .get_file(seed_name, "spoiler_token.txt")
         .await
-        .unwrap();
+    {
+        Ok(token) => token,
+        Err(_) => return HttpResponse::NotFound().finish(),
+    };
 
     if req.spoiler_token.as_bytes() == seed_spoiler_token {
         let unlocked_timestamp_data = app_data
@@ -826,17 +849,21 @@ async fn unlock_seed(
             return HttpResponse::UnprocessableEntity().body(template.render_once().unwrap());
         }
 
-        app_data
+        if let Err(err) = app_data
             .seed_repository
             .move_prefix(seed_name, "locked", "public")
             .await
-            .unwrap();
+        {
+            error!("Spoiler unlock storage error: {}", err);
+            return HttpResponse::InternalServerError()
+                .body("Unable to unlock spoilers.");
+        }
         let timestamp = match SystemTime::now().duration_since(SystemTime::UNIX_EPOCH) {
             Ok(n) => n.as_millis() as usize,
             Err(_) => panic!("SystemTime before UNIX EPOCH!"),
         };
         let unlock_time_str = format!("{}", timestamp);
-        app_data
+        if let Err(err) = app_data
             .seed_repository
             .put_file(
                 seed_name,
@@ -844,7 +871,11 @@ async fn unlock_seed(
                 unlock_time_str.into_bytes(),
             )
             .await
-            .unwrap();
+        {
+            error!("Spoiler unlock timestamp error: {}", err);
+            return HttpResponse::InternalServerError()
+                .body("Unable to finalize spoiler unlock.");
+        }
     } else {
         let template = InvalidTokenTemplate {};
         return HttpResponse::Forbidden().body(template.render_once().unwrap());
@@ -908,6 +939,88 @@ fn get_quick_reload_buttons(req: &CustomizeRequest) -> Vec<ControllerButton> {
     quick_reload_buttons
 }
 
+
+fn validate_customize_request(
+    req: &CustomizeRequest,
+    app_data: &AppData,
+) -> Result<()> {
+    // Only allow sprites registered in the trusted manifest.
+    anyhow::ensure!(
+        app_data.samus_sprite_categories.iter()
+            .flat_map(|category| category.sprites.iter())
+            .any(|sprite| sprite.name == req.samus_sprite.0),
+        "Invalid sprite selection"
+    );
+
+    // Validate before slicing or converting the colour string.
+    let color = req.etank_color.0.as_bytes();
+    anyhow::ensure!(
+        color.len() == 6
+            && color.iter().all(|b| b.is_ascii_hexdigit()),
+        "Invalid energy tank colour"
+    );
+
+    // Preserve built-in themes and registered Mosaic themes.
+    anyhow::ensure!(
+        matches!(
+            req.tile_theme.0.as_str(),
+            "none" | "scrambled" | "area_themed" | "Outline"
+        ) || app_data.mosaic_themes.iter()
+            .any(|theme| theme.name == req.tile_theme.0),
+        "Invalid tile theme"
+    );
+
+    anyhow::ensure!(
+        matches!(
+            req.room_palettes.0.as_str(),
+            "vanilla" | "area-themed"
+        ),
+        "Invalid room palette"
+    );
+
+    anyhow::ensure!(
+        matches!(
+            req.door_theme.0.as_str(),
+            "vanilla" | "alternate"
+        ),
+        "Invalid door theme"
+    );
+
+    anyhow::ensure!(
+        matches!(
+            req.music.0.as_str(),
+            "vanilla" | "area" | "disabled"
+        ),
+        "Invalid music setting"
+    );
+
+    anyhow::ensure!(
+        matches!(
+            req.shaking.0.as_str(),
+            "Vanilla" | "Reduced" | "Disabled"
+        ),
+        "Invalid shaking setting"
+    );
+
+    // Use the existing controller parser to validate mappings.
+    for button in [
+        &req.control_shot.0,
+        &req.control_jump.0,
+        &req.control_dash.0,
+        &req.control_item_select.0,
+        &req.control_item_cancel.0,
+        &req.control_angle_up.0,
+        &req.control_angle_down.0,
+    ] {
+        anyhow::ensure!(
+            parse_controller_button(button).is_ok(),
+            "Invalid controller mapping"
+        );
+    }
+
+    Ok(())
+}
+
 #[post("/seed/{name}/customize")]
 async fn customize_seed(
     req: MultipartForm<CustomizeRequest>,
@@ -915,11 +1028,22 @@ async fn customize_seed(
     app_data: web::Data<AppData>,
 ) -> impl Responder {
     let seed_name = &info.0;
-    let patch_ips = app_data
+    if !maprando::seed_repository::valid_seed_name(seed_name) {
+        return HttpResponse::NotFound().finish();
+    }
+
+    if let Err(err) = validate_customize_request(&req, &app_data) {
+        return HttpResponse::BadRequest().body(err.to_string());
+    }
+
+    let patch_ips = match app_data
         .seed_repository
         .get_file(seed_name, "patch.ips")
         .await
-        .unwrap();
+    {
+        Ok(patch) => patch,
+        Err(_) => return HttpResponse::NotFound().finish(),
+    };
     let orig_rom = Rom::new(req.rom.data.to_vec());
     let mut rom = orig_rom.clone();
 
@@ -947,7 +1071,6 @@ async fn customize_seed(
     let ultra_low_qol = seed_data["ultra_low_qol"].as_bool().unwrap_or(false);
 
     let rom_digest = crypto_hash::hex_digest(crypto_hash::Algorithm::SHA256, &rom.data);
-    info!("Rom digest: {rom_digest}");
     if rom_digest != "12b77c4bc9c1832cee8881244659065ee1d84c70c3d29e6eaf92e6798cc2ca72" {
         return HttpResponse::BadRequest().body(InvalidRomTemplate {}.render_once().unwrap());
     }
@@ -1013,7 +1136,6 @@ async fn customize_seed(
             moonwalk: req.moonwalk.0,
         },
     };
-    info!("CustomizeSettings: {:?}", settings);
     match customize_rom(
         &mut rom,
         &orig_rom,
@@ -1026,8 +1148,9 @@ async fn customize_seed(
     ) {
         Ok(()) => {}
         Err(err) => {
+            error!("ROM customization failed: {:?}", err);
             return HttpResponse::InternalServerError()
-                .body(format!("Error customizing ROM: {:?}", err))
+                .body("Unable to customize ROM.")
         }
     }
 
@@ -1048,13 +1171,28 @@ async fn get_seed_file(
     app_data: web::Data<AppData>,
 ) -> impl Responder {
     let seed_name = &info.0;
+    if !maprando::seed_repository::valid_seed_name(seed_name) {
+        return HttpResponse::NotFound().finish();
+    }
+
     let filename = &info.1;
-    println!("get_seed_file {}", filename);
+    if !maprando::seed_repository::valid_relative_path(filename) {
+        return HttpResponse::NotFound().finish();
+    }
 
     let data_result: Result<Vec<u8>> = if filename.starts_with("visualizer/")
         && app_data.static_visualizer
     {
-        let path = Path::new(VISUALIZER_PATH).join(filename.strip_prefix("visualizer/").unwrap());
+        let asset = filename.strip_prefix("visualizer/").unwrap();
+
+        if !matches!(
+            asset,
+            "style.css" | "items.png" | "script.js" | "index.html"
+        ) {
+            return HttpResponse::NotFound().finish();
+        }
+
+        let path = Path::new(VISUALIZER_PATH).join(asset);
         std::fs::read(&path)
             .map_err(anyhow::Error::from)
             .with_context(|| format!("Error reading static file: {}", path.display()))
@@ -1080,20 +1218,6 @@ async fn get_seed_file(
             HttpResponse::NotFound().body(FileNotFoundTemplate {}.render_once().unwrap())
         }
     }
-}
-
-fn format_http_headers(req: &HttpRequest) -> serde_json::Map<String, serde_json::Value> {
-    let map: serde_json::Map<String, serde_json::Value> = req
-        .headers()
-        .into_iter()
-        .map(|(name, value)| {
-            (
-                name.to_string(),
-                serde_json::Value::String(value.to_str().unwrap_or("").to_string()),
-            )
-        })
-        .collect();
-    map
 }
 
 fn get_random_seed() -> usize {
@@ -1271,10 +1395,331 @@ fn get_item_priorities(item_priority_json: serde_json::Value) -> Vec<ItemPriorit
     out
 }
 
+
+fn validate_randomize_options(
+    req: &RandomizeRequest,
+    app_data: &AppData,
+) -> Result<()> {
+    let options: &[(&str, &str, &[&str])] = &[
+        ("progression_rate", &req.progression_rate.0,
+            &["Slow", "Uniform", "Fast"]),
+        ("item_placement_style", &req.item_placement_style.0,
+            &["Neutral", "Forced"]),
+        ("item_priority_strength", &req.item_priority_strength.0,
+            &["Moderate", "Heavy"]),
+        ("random_tank", &req.random_tank.0,
+            &["No", "Yes"]),
+        ("spazer_before_plasma", &req.spazer_before_plasma.0,
+            &["No", "Yes"]),
+        ("stop_item_placement_early", &req.stop_item_placement_early.0,
+            &["No", "Yes"]),
+        ("race_mode", &req.race_mode.0,
+            &["No", "Yes"]),
+        ("start_location", &req.start_location.0,
+            &["Ship", "Random", "Escape"]),
+        ("save_animals", &req.save_animals.0,
+            &["No", "Maybe", "Yes"]),
+        ("mother_brain_fight", &req.mother_brain_fight.0,
+            &["Vanilla", "Short", "Skip"]),
+        ("door_locks_size", &req.door_locks_size.0,
+            &["small", "large"]),
+        ("item_markers", &req.item_markers.0,
+            &["Simple", "Majors", "Uniques", "3-Tiered"]),
+        ("item_dot_change", &req.item_dot_change.0,
+            &["Fade", "Disappear"]),
+        ("objectives", &req.objectives.0,
+            &["None", "Bosses", "Minibosses", "Metroids",
+              "Chozos", "Pirates", "Random"]),
+        ("doors", &req.doors.0,
+            &["Blue", "Ammo", "Beam"]),
+        ("area_assignment", &req.area_assignment.0,
+            &["Standard", "Random"]),
+        ("etank_refill", &req.etank_refill.0,
+            &["Disabled", "Vanilla", "Full"]),
+        ("maps_revealed", &req.maps_revealed.0,
+            &["No", "Partial", "Full"]),
+        ("map_station_reveal", &req.map_station_reveal.0,
+            &["Partial", "Full"]),
+    ];
+
+    for &(name, value, allowed) in options {
+        anyhow::ensure!(
+            allowed.contains(&value),
+            "Invalid setting: {}", name
+        );
+    }
+
+    // Preserve the original Escape-mode special case.
+    if req.start_location.0 != "Escape" {
+        anyhow::ensure!(
+            matches!(
+                req.wall_jump.0.as_str(),
+                "Vanilla" | "Collectible"
+            ),
+            "Invalid setting: wall_jump"
+        );
+    }
+
+    // Only allow loaded map repositories.
+    anyhow::ensure!(
+        app_data.map_repositories.contains_key(&req.map_layout.0),
+        "Invalid map layout"
+    );
+
+    for (name, value) in [
+        ("phantoon_proficiency", req.phantoon_proficiency.0),
+        ("draygon_proficiency", req.draygon_proficiency.0),
+        ("ridley_proficiency", req.ridley_proficiency.0),
+        ("botwoon_proficiency", req.botwoon_proficiency.0),
+        ("mother_brain_proficiency", req.mother_brain_proficiency.0),
+    ] {
+        anyhow::ensure!(
+            (0.0..=1.0).contains(&value),
+            "Invalid boss proficiency: {}", name
+        );
+    }
+
+    if req.race_mode.0 == "Yes" {
+        anyhow::ensure!(
+            req.spoiler_token.0.len() == 80 &&
+            req.spoiler_token.0.bytes().all(
+                |b| b.is_ascii_alphanumeric()
+            ),
+            "Invalid spoiler token"
+        );
+    }
+
+    anyhow::ensure!(
+        (0..=180).contains(&req.shinecharge_leniency_frames.0),
+        "Invalid shinecharge leniency"
+    );
+
+    anyhow::ensure!(
+        (0..=30).contains(&req.gate_glitch_leniency.0),
+        "Invalid gate glitch leniency"
+    );
+
+    anyhow::ensure!(
+        (0..=10).contains(&req.door_stuck_leniency.0),
+        "Invalid door stuck leniency"
+    );
+
+    for (name, value) in [
+        ("shinespark_tiles", req.shinespark_tiles.0),
+        ("heated_shinespark_tiles", req.heated_shinespark_tiles.0),
+        ("speed_ball_tiles", req.speed_ball_tiles.0),
+    ] {
+        anyhow::ensure!(
+            (0.0..=1000.0).contains(&value),
+            "Invalid tile setting: {}", name
+        );
+    }
+
+    anyhow::ensure!(
+        (0.01..=4.0).contains(&req.resource_multiplier.0),
+        "Invalid resource multiplier"
+    );
+
+    anyhow::ensure!(
+        (0.01..=100.0).contains(&req.escape_timer_multiplier.0),
+        "Invalid escape timer multiplier"
+    );
+
+    // Reject non-finite floating-point values.
+    let numeric_options = [
+        ("shinespark_tiles", req.shinespark_tiles.0),
+        ("heated_shinespark_tiles", req.heated_shinespark_tiles.0),
+        ("speed_ball_tiles", req.speed_ball_tiles.0),
+        ("resource_multiplier", req.resource_multiplier.0),
+        ("escape_timer_multiplier", req.escape_timer_multiplier.0),
+        ("phantoon_proficiency", req.phantoon_proficiency.0),
+        ("draygon_proficiency", req.draygon_proficiency.0),
+        ("ridley_proficiency", req.ridley_proficiency.0),
+        ("botwoon_proficiency", req.botwoon_proficiency.0),
+        ("mother_brain_proficiency", req.mother_brain_proficiency.0),
+    ];
+
+    for (name, value) in numeric_options {
+        anyhow::ensure!(
+            value.is_finite(),
+            "Invalid numerical setting: {}", name
+        );
+    }
+
+    Ok(())
+}
+
+
+fn validate_randomize_json(
+    req: &RandomizeRequest,
+    app_data: &AppData,
+) -> Result<()> {
+    let game = &app_data.game_data;
+
+    let tech: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&req.tech_json.0)?;
+
+    anyhow::ensure!(
+        tech.contains_key("canWalljump"),
+        "Missing walljump technique"
+    );
+
+    for (name, value) in &tech {
+        anyhow::ensure!(
+            game.tech_isv.index_by_key.contains_key(name)
+                && value.is_boolean(),
+            "Invalid technique selection"
+        );
+    }
+
+    let strats: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&req.strat_json.0)?;
+
+    for (name, value) in &strats {
+        anyhow::ensure!(
+            game.notable_strat_isv.index_by_key.contains_key(name)
+                && value.is_boolean(),
+            "Invalid strategy selection"
+        );
+    }
+
+    let multiple = [
+        "Missile", "Super", "PowerBomb",
+        "ETank", "ReserveTank"
+    ];
+
+    let single = [
+        "Charge", "Ice", "Wave", "Spazer", "Plasma",
+        "XRayScope", "Morph", "Bombs", "Grapple",
+        "HiJump", "SpeedBooster", "SpringBall",
+        "SpaceJump", "ScrewAttack", "Varia", "Gravity"
+    ];
+
+    let locations = game.item_locations.len();
+
+    let pool: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&req.item_pool_json.0)?;
+
+    let mut counts = vec![1usize; game.item_isv.keys.len()];
+
+    counts[Item::Nothing as usize] = 0;
+    counts[Item::WallJump as usize] =
+        if req.wall_jump.0 == "Collectible"
+            && req.start_location.0 != "Escape"
+        {
+            1
+        } else {
+            0
+        };
+
+    counts[Item::Super as usize] = 10;
+    counts[Item::PowerBomb as usize] = 10;
+    counts[Item::ETank as usize] = 14;
+    counts[Item::ReserveTank as usize] = 4;
+
+    counts[Item::Missile as usize] =
+        locations.checked_sub(counts.iter().sum::<usize>())
+            .ok_or_else(|| anyhow::anyhow!("Invalid default item pool"))?;
+
+    for (name, value) in &pool {
+        anyhow::ensure!(
+            multiple.contains(&name.as_str()),
+            "Invalid item pool entry"
+        );
+
+        let count = value.as_str()
+            .ok_or_else(|| anyhow::anyhow!("Invalid item quantity"))?
+            .parse::<usize>()?;
+
+        anyhow::ensure!(
+            count <= locations,
+            "Item pool quantity exceeds map capacity"
+        );
+
+        counts[game.item_isv.index_by_key[name]] = count;
+    }
+
+    let minimum_tanks: usize = if req.ridley_proficiency.0 < 0.3 {
+        11
+    } else if req.ridley_proficiency.0 < 0.8 {
+        9
+    } else if req.ridley_proficiency.0 < 0.9 {
+        7
+    } else {
+        3
+    };
+
+    let tanks = counts[Item::ETank as usize]
+        + counts[Item::ReserveTank as usize];
+
+    counts[Item::ETank as usize] +=
+        minimum_tanks.saturating_sub(tanks);
+
+    anyhow::ensure!(
+        counts.iter().sum::<usize>()
+            - counts[Item::Missile as usize] <= locations,
+        "Item pool cannot fit into the map"
+    );
+
+    let starting: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&req.starting_item_json.0)?;
+
+    for (name, value) in &starting {
+        let value = value.as_str()
+            .ok_or_else(|| anyhow::anyhow!("Invalid starting item"))?;
+
+        if multiple.contains(&name.as_str()) {
+            let count = value.parse::<usize>()?;
+
+            anyhow::ensure!(
+                count <= locations
+                    && count + counts[game.item_isv.index_by_key[name]]
+                        <= locations,
+                "Combined item quantity exceeds safety limit"
+            );
+        } else {
+            anyhow::ensure!(
+                single.contains(&name.as_str())
+                    && matches!(value, "Yes" | "No"),
+                "Invalid starting item selection"
+            );
+        }
+    }
+
+    let priorities: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&req.item_priority_json.0)?;
+
+    for (name, value) in &priorities {
+        anyhow::ensure!(
+            game.item_isv.index_by_key.contains_key(name)
+                && matches!(
+                    value.as_str(),
+                    Some("Early" | "Default" | "Late")
+                ),
+            "Invalid item priority"
+        );
+    }
+
+    let filler: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&req.filler_items_json.0)?;
+
+    for (name, value) in &filler {
+        anyhow::ensure!(
+            game.item_isv.index_by_key.contains_key(name)
+                && matches!(
+                    value.as_str(),
+                    Some("No" | "Yes" | "Early" | "Semi")
+                ),
+            "Invalid filler item"
+        );
+    }
+
+    Ok(())
+}
+
 #[post("/randomize")]
 async fn randomize(
     req: MultipartForm<RandomizeRequest>,
-    http_req: HttpRequest,
     app_data: web::Data<AppData>,
 ) -> impl Responder {
     let rom = Rom::new(req.rom.data.to_vec());
@@ -1284,9 +1729,17 @@ async fn randomize(
     }
 
     let rom_digest = crypto_hash::hex_digest(crypto_hash::Algorithm::SHA256, &rom.data);
-    info!("Rom digest: {rom_digest}");
     if rom_digest != "12b77c4bc9c1832cee8881244659065ee1d84c70c3d29e6eaf92e6798cc2ca72" {
         return HttpResponse::BadRequest().body(InvalidRomTemplate {}.render_once().unwrap());
+    }
+
+    if let Err(err) = validate_randomize_options(&req, &app_data) {
+        return HttpResponse::BadRequest().body(err.to_string());
+    }
+
+    if validate_randomize_json(&req, &app_data).is_err() {
+        return HttpResponse::BadRequest()
+            .body("Invalid technique or item configuration.");
     }
 
     let race_mode = req.race_mode.0 == "Yes";
@@ -1338,7 +1791,6 @@ async fn randomize(
 
     let starting_item_json: serde_json::Value =
         serde_json::from_str(&req.starting_item_json).unwrap();
-    info!("starting_item_json: {:?}", starting_item_json);
     let mut starting_items: Vec<(Item, usize)> = vec![];
     for (k, cnt_json) in starting_item_json.as_object().unwrap().iter() {
         let cnt_str = cnt_json.as_str().unwrap();
@@ -1356,10 +1808,8 @@ async fn randomize(
             ));
         }
     }
-    info!("Starting items: {:?}", starting_items);
 
     let item_pool_json: serde_json::Value = serde_json::from_str(&req.item_pool_json).unwrap();
-    info!("item_pool_json: {:?}", item_pool_json);
     let mut item_pool: Vec<(Item, usize)> = vec![];
     for (k, cnt_json) in item_pool_json.as_object().unwrap().iter() {
         let cnt_str = cnt_json.as_str().unwrap();
@@ -1369,7 +1819,6 @@ async fn randomize(
             cnt,
         ));
     }
-    info!("Item pool: {:?}", item_pool);
 
     let item_priority_json: serde_json::Value =
         serde_json::from_str(&req.item_priority_json.0).unwrap();
@@ -1400,9 +1849,6 @@ async fn randomize(
         .map(|(k, _v)| Item::try_from(app_data.game_data.item_isv.index_by_key[k]).unwrap())
         .collect();
 
-    info!("Filler items: {:?}", filler_items);
-    info!("Semi-filler items: {:?}", semi_filler_items);
-    info!("Early filler items: {:?}", early_filler_items);
 
     let mut rng_seed = [0u8; 32];
     rng_seed[..8].copy_from_slice(&random_seed.to_le_bytes());
@@ -1637,10 +2083,7 @@ async fn randomize(
         1
     };
     let max_map_attempts = max_attempts / max_attempts_per_map;
-    info!(
-        "Random seed={random_seed}, max_attempts_per_map={max_attempts_per_map}, max_map_attempts={max_map_attempts}, difficulty={:?}",
-        difficulty_tiers[0]
-    );
+    info!("Seed generation started");
 
     struct AttemptOutput {
         map_seed: usize,
@@ -1684,16 +2127,12 @@ async fn randomize(
             let item_placement_seed = (rng.next_u64() & 0xFFFFFFFF) as usize;
             attempt_num += 1;
 
-            info!("Attempt {attempt_num}/{max_attempts}: Map seed={map_seed}, door randomization seed={door_randomization_seed}, item placement seed={item_placement_seed}");
             let randomization_result =
                 randomizer.randomize(attempt_num, item_placement_seed, display_seed);
             let randomization = match randomization_result {
                 Ok(x) => x,
                 Err(e) => {
-                    info!(
-                        "Attempt {attempt_num}/{max_attempts}: Randomization failed: {}",
-                        e
-                    );
+                    let _ = e;
                     continue;
                 }
             };
@@ -1701,17 +2140,11 @@ async fn randomize(
             let output_rom = match output_rom_result {
                 Ok(x) => x,
                 Err(e) => {
-                    info!(
-                        "Attempt {attempt_num}/{max_attempts}: Failed to write ROM: {}",
-                        e
-                    );
+                    let _ = e;
                     continue;
                 }
             };
-            info!(
-                "Successful attempt {attempt_num}/{attempt_num}/{max_attempts}: display_seed={}, random_seed={random_seed}, map_seed={map_seed}, door_randomization_seed={door_randomization_seed}, item_placement_seed={item_placement_seed}",
-                randomization.display_seed,
-            );
+            info!("Seed generation succeeded after {} attempts", attempt_num);
             output_opt = Some(AttemptOutput {
                 map_seed,
                 door_randomization_seed,
@@ -1739,11 +2172,8 @@ async fn randomize(
     let seed_data = SeedData {
         version: VERSION,
         timestamp,
-        peer_addr: http_req
-            .peer_addr()
-            .map(|x| format!("{:?}", x))
-            .unwrap_or(String::new()),
-        http_headers: format_http_headers(&http_req),
+        peer_addr: String::new(),
+        http_headers: serde_json::Map::new(),
         random_seed: random_seed,
         map_seed: output.map_seed,
         door_randomization_seed: output.door_randomization_seed,
@@ -1786,7 +2216,7 @@ async fn randomize(
     };
 
     let seed_name = get_seed_name(&seed_data);
-    save_seed(
+    let save_result = save_seed(
         &seed_name,
         &seed_data,
         &req.spoiler_token.0,
@@ -1795,8 +2225,28 @@ async fn randomize(
         &output.randomization,
         &app_data,
     )
-    .await
-    .unwrap();
+    .await;
+
+    if let Err(err) = save_result {
+        error!("Seed storage failed: {}", err);
+        return HttpResponse::InternalServerError()
+            .body("Unable to save seed. Please try again.");
+    }
+
+    let analytics_seed = seed_name.clone();
+    let visitor_id = req.visitor_id.as_ref().map(|x| x.0.clone());
+
+    if let Err(err) = web::block(move || {
+        analytics::record_seed(
+            &analytics_seed,
+            visitor_id.as_deref(),
+            (timestamp / 1000) as i64,
+        )
+    }).await.map_err(anyhow::Error::from)
+        .and_then(|result| result.map_err(anyhow::Error::from))
+    {
+        error!("Analytics seed recording failed: {}", err);
+    }
 
     // Redirect to the seed page:
     HttpResponse::Found()
@@ -2091,11 +2541,38 @@ fn build_app_data() -> AppData {
     app_data
 }
 
+
+#[post("/visit")]
+async fn analytics_visit(body: String) -> impl Responder {
+    if analytics::valid_visitor_id(&body) {
+        let timestamp = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs() as i64;
+
+        if let Err(err) = web::block(move || {
+            analytics::record_visit(&body, timestamp)
+        }).await.map_err(anyhow::Error::from)
+            .and_then(|result| result.map_err(anyhow::Error::from))
+        {
+            error!("Analytics visit recording failed: {}", err);
+        }
+    }
+
+    HttpResponse::NoContent().finish()
+}
+
 #[actix_web::main]
 async fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
         .format_timestamp_millis()
         .init();
+
+    if let Err(err) = analytics::initialize() {
+        error!("Analytics initialization failed: {}", err);
+    } else {
+        info!("Private analytics database initialized");
+    }
 
     let app_data = web::Data::new(build_app_data());
 
@@ -2105,13 +2582,19 @@ async fn main() {
             .app_data(app_data.clone())
             .app_data(
                 MultipartFormConfig::default()
+                    .max_parts(1024)
                     .memory_limit(16_000_000)
                     .total_limit(16_000_000),
             )
-            .wrap(Logger::default())
+            .wrap(Logger::new("%s %D ms"))
             .service(home)
             .service(releases)
             .service(generate)
+            .service(
+                web::scope("/analytics")
+                    .app_data(web::PayloadConfig::new(64))
+                    .service(analytics_visit)
+            )
             .service(randomize)
             .service(about)
             .service(view_seed)

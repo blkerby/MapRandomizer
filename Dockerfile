@@ -1,16 +1,6 @@
-FROM rust:1.67.0-buster as build
+# syntax=docker/dockerfile:1
 
-# First get Cargo to download the crates.io index (which takes a long time) via `cargo install lazy_static`
-# Both `cargo update` and `crater search` no longer update the crates.io index, see: https://github.com/rust-lang/cargo/issues/3377
-RUN cargo new --bin rust
-WORKDIR /rust
-RUN cargo install lazy_static; exit 0
-
-# Now use a dummy binary to build the project dependencies (allowing the results to be cached)
-COPY rust/Cargo.lock /rust/Cargo.lock
-COPY rust/Cargo.toml /rust/Cargo.toml
-RUN cargo build --release
-RUN rm /rust/src/*.rs
+FROM rust:1.100-bookworm AS build
 
 # Download the map datasets, extraction will occur in-container to reduce image size
 WORKDIR /maps
@@ -23,13 +13,14 @@ RUN tar xfz v110c-wild.tgz --directory /maps && rm v110c-wild.tgz
 # Now copy over the source code and build the real binary
 COPY rust /rust
 WORKDIR /rust
-RUN cargo build --release --bin maprando-web
+RUN --mount=type=cache,id=maprando-cargo-registry,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=maprando-cargo-git,target=/usr/local/cargo/git \
+    --mount=type=cache,id=maprando-rust-1100-target,target=/rust/target \
+    cargo build --locked --release --bin maprando-web && \
+    cp /rust/target/release/maprando-web /maprando-web
 
 # Now restart with a slim base image and just copy over the binary and data needed at runtime.
-FROM debian:buster-slim
-RUN apt-get update && apt-get install -y \
-    libssl1.1 \
-    && rm -rf /var/lib/apt/lists/*
+FROM debian:bookworm-slim
 COPY maps/vanilla /maps/vanilla
 COPY patches /patches
 COPY gfx /gfx
@@ -45,6 +36,6 @@ COPY --from=build /maps /maps
 COPY --from=build /rust/data /rust/data
 COPY --from=build /rust/static /rust/static
 # Since the bin is the most likely thing to have changed, copy it last to avoid invalidating the rest of the steps
-COPY --from=build /rust/target/release/maprando-web /rust
+COPY --from=build /maprando-web /rust/maprando-web
 WORKDIR /rust
 ENTRYPOINT ["/rust/maprando-web"]

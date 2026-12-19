@@ -944,8 +944,8 @@ credits:
     !green
     dw "    PLAY THIS RANDOMIZER AT     " ;; 153
     !big
-    dw "          MAPRANDO COM          " ;; 154
-    dw "          maprando.com          " ;; 155
+    dw "      CLASSICMAPRANDO COM       " ;; 154
+    dw "      classicmaprando.com       " ;; 155
     !cyan
     dw "       SPECIAL THANKS TO        " ;; 156
     !big

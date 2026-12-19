@@ -1,14 +1,29 @@
-version: '3.8'
 services:
   map_rando:
-    container_name: map_rando
-    image: map-rando
+    image: classic-map-rando:v113
     build:
       context: .
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     command:
-      --seed-repository-url mem
-      # --seed-repository-url file:my-seeds
+      --seed-repository-url file:my-seeds
     ports:
-      - '8080:8080'
+      - "127.0.0.1:${HOST_PORT:-8080}:8080"
     volumes:
       - ./my-seeds:/rust/my-seeds
+      - ./analytics:/rust/analytics
+    cpus: 4.0
+    mem_limit: 4g
+    pids_limit: 128
+    restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
