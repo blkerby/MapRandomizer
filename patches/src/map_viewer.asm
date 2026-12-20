@@ -8,8 +8,9 @@
 ;;; $4000 and up; anything that needs the lower area must be reuploaded on exit.
 ;;; Nothing is written to SRAM.
 ;;;
-;;; Explored tiles show the area color, all others a darker tint of it with
-;;; gray walls and item dots (tinted tile copies).
+;;; Explored cells are on BG1. All other cells are on BG2, which color math halves
+;;; in brightness, so they show a darker tint of the area color with gray walls,
+;;; item dots and door locks. Both layers use the same tiles and palettes.
 
 arch snes.cpu
 lorom
@@ -36,19 +37,19 @@ lorom
 !map_buffer = $7F0000             ; $2880 bytes
 !col_buffer = $7F2900             ; 64 words
 !row_buffer = $7F2980             ; 64 words
-!tile_used  = $7F2A00             ; $400 bytes, nonzero = slot keeps its graphics
-!tile_remap = $7F2E00             ; 768 words, tile -> tinted copy slot, 0 = none
+; BG2 copies of the two buffers above, always $100 higher
+!col_buffer2 = $7F2A00            ; 64 words
+!row_buffer2 = $7F2A80            ; 64 words
 !exit_dir   = $7F3400             ; word: nonzero if the map was left with R, 0 for L
 
 !map_cells      = 72
 !cam_max_x      = 320             ; 72*8 - 256
 !cam_max_y      = 352             ; 72*8 - 224
 !scroll_speed   = 4               ; pixels per frame, must be 8 or less
-!vram_tilemap   = $3000           ; 64x64 tilemap, tiles are at $0000-$2FFF
+!vram_tilemap   = $3000           ; BG1 64x64 tilemap, tiles are at $0000-$2FFF
+!vram_tilemap2  = $6000           ; BG2 64x64 tilemap (nothing else uses $6000 and up)
 !blank_tile     = $001F
-!gray_palette   = $1800           ; palette 6
-!unexplored     = $2000           ; temporary mark in a map word (priority bit)
-!tile_slots     = 768             ; tiles that fit below the tilemap
+!unexplored     = $2000           ; mark in a map word (priority bit): the cell is on BG2
 !map_bytes      = $2880           ; 72 * 72 words
 
 ; Direct page = stack frame
@@ -69,7 +70,6 @@ lorom
 !t4          = $1D
 !t5          = $1F
 !t6          = $21
-!next_slot   = $23
 !frame_size  = $0030
 
 org !viewer_code_start
@@ -140,6 +140,7 @@ map_viewer:
 
     sep #$20
     lda.b #$80 : sta.w $2100
+    stz.w $2131                     ; color math off again
     lda.w $4210                     ; clear any pending NMI flag
     lda.w $0085 : sta.w $420C       ; game's HDMA mirror
     lda.w $0084 : sta.w $4200       ; game's NMITIMEN mirror
@@ -157,21 +158,22 @@ viewer_setup_ppu:                   ; A 8-bit
     lda.b #$01 : sta.w $2105        ; mode 1, 8x8 tiles
     stz.w $2106                     ; mosaic off
     lda.b #(!vram_tilemap>>8)|$03 : sta.w $2107   ; BG1 tilemap, 64x64
-    stz.w $210B                     ; BG1 tiles at $0000
-    lda.b #$01 : sta.w $212C        ; BG1 only
+    lda.b #(!vram_tilemap2>>8)|$03 : sta.w $2108  ; BG2 tilemap, 64x64
+    stz.w $210B                     ; BG1 and BG2 tiles at $0000
+    lda.b #$03 : sta.w $212C        ; BG1 and BG2
     stz.w $212D
     stz.w $212E
     stz.w $212F
     stz.w $2123                     ; windows off
     stz.w $2124
     stz.w $2125
-    stz.w $2130                     ; color math off
-    stz.w $2131
+    stz.w $2130                     ; second operand is the fixed color
+    lda.b #$42 : sta.w $2131        ; half of the sum, BG2 only
+    lda.b #$E0 : sta.w $2132        ; fixed color = black, so BG2 is at half brightness
     rts
 
-; Palettes 0-5: pause palette 2 with each area's colors, plus darker copies of
-; them in colors 9 and 10, and gray in color 11 (all used by unexplored tiles).
-; Palette 6: gray, only shown if the tile slots for tinted copies run out.
+; Palettes 0-5: pause palette 2 with each area's colors. Unexplored cells use the
+; same palettes on BG2, which color math halves in brightness.
 ; Base colors come from the ROM pause palette, as on the pause map.
 viewer_load_palettes:               ; A 8-bit in and out
     stz.w $2121
@@ -185,9 +187,6 @@ viewer_load_palettes:               ; A 8-bit in and out
     cpx.w #$0002 : beq .dark
     cpx.w #$0004 : beq .light
     cpx.w #$0006 : beq .white
-    cpx.w #$0012 : beq .dim_dark    ; color 9
-    cpx.w #$0014 : beq .dim_light   ; color 10
-    cpx.w #$0016 : beq .dim_white   ; color 11
     lda.l $B6F040,x
     bra .write
 .black:
@@ -207,23 +206,6 @@ viewer_load_palettes:               ; A 8-bit in and out
     bra .write
 .white:
     lda.w #$7FFF
-    bra .write
-.dim_white:
-    lda.w #$3DEF                    ; half brightness white
-    bra .write
-.dim_dark:
-    phx
-    tyx
-    lda.l viewer_area_dark,x
-    plx
-    bra .halve
-.dim_light:
-    phx
-    tyx
-    lda.l viewer_area_light,x
-    plx
-.halve:
-    and.w #$7BDE : lsr              ; each of R, G, B divided by 2
 .write:
     jsr viewer_write_color
     inx : inx
@@ -232,14 +214,6 @@ viewer_load_palettes:               ; A 8-bit in and out
     iny : iny
     cpy.w #$000C
     bne .area
-
-    ldx.w #$0000                    ; palette 6 = pause palette 7
-.gray:
-    lda.l $B6F0E0,x
-    jsr viewer_write_color
-    inx : inx
-    cpx.w #$0020
-    bne .gray
     sep #$20
     rts
 
@@ -265,10 +239,17 @@ viewer_load_tiles:                  ; A 8-bit
     lda.b #$E2   : sta.w $4314      ; map tiles at $E2:8000
     ldx.w #$6000 : stx.w $4315
     lda.b #$02   : sta.w $420B
+    ldx.w #!blank_tile*16 : stx.w $2116   ; the blank tile must be transparent,
+    ldx.w #$0010                    ; it covers the other layer's cells
+.blank:
+    stz.w $2118
+    stz.w $2119
+    dex
+    bne .blank
     rts
 
 ; Copy the full map to WRAM, draw uncollected items and closed doors,
-; then recolor the cells that were not explored. Needs forced blank.
+; then mark the cells that were not explored. Needs forced blank.
 viewer_build_map:                   ; A/X/Y 16-bit
     jsr viewer_unpack_map
 
@@ -301,7 +282,6 @@ viewer_build_map:                   ; A/X/Y 16-bit
     bne .record
 
 .color:
-    jsr viewer_clear_tables
     ldx.w #$0000                    ; X = map offset
     stz !t1                         ; row
 .row:
@@ -312,166 +292,16 @@ viewer_build_map:                   ; A/X/Y 16-bit
     cmp.w #!blank_tile
     beq .next_cell
     jsr viewer_is_explored
-    bcs .keep
+    bcs .next_cell
     lda.l !map_buffer,x
-    ora.w #!unexplored
+    ora.w #!unexplored              ; shown on BG2
     sta.l !map_buffer,x
-    bra .next_cell
-.keep:
-    jsr viewer_mark_used            ; this tile's own graphics are on the map
 .next_cell:
     inx : inx
     inc !t0
     lda !t0 : cmp.w #!map_cells : bne .cell
     inc !t1
     lda !t1 : cmp.w #!map_cells : bne .row
-    jmp viewer_tint_unexplored
-
-viewer_clear_tables:                ; A/X/Y 16-bit
-    ldx.w #$09FE                    ; tile_used and tile_remap
-    lda.w #$0000
-.loop:
-    sta.l !tile_used,x
-    dex : dex
-    bpl .loop
-    sep #$20
-    lda.b #$01 : sta.l !tile_used+!blank_tile
-    rep #$20
-    rts
-
-viewer_mark_used:                   ; X = map offset, preserved
-    phx
-    lda.l !map_buffer,x
-    and.w #$03FF
-    tax
-    sep #$20
-    lda.b #$01 : sta.l !tile_used,x
-    rep #$20
-    plx
-    rts
-
-; Point unexplored cells at a tinted copy of their tile. Copies go into slots
-; that no other cell needs. If the slots run out, the cell is shown gray.
-viewer_tint_unexplored:             ; A/X/Y 16-bit
-    lda.w #$0001 : sta !next_slot
-    sep #$20
-    lda.b #$80 : sta.w $2115        ; VRAM step 1 word
-    rep #$20
-    ldx.w #$0000                    ; X = map offset
-.cell:
-    lda.l !map_buffer,x
-    bit.w #!unexplored
-    beq .next
-    and.w #$03FF
-    asl
-    sta !t0                         ; tile * 2
-    phx
-    tax
-    lda.l !tile_remap,x
-    bne .have
-    jsr viewer_new_copy
-.have:
-    plx
-    sta !t1                         ; copy slot, 0 = none
-    cmp.w #$0000
-    beq .no_room
-    lda.l !map_buffer,x
-    and.w #$DC00                    ; keep palette and flips
-    ora !t1
-    bra .store
-.no_room:
-    lda.l !map_buffer,x
-    and.w #$C3FF
-    ora.w #!gray_palette
-.store:
-    sta.l !map_buffer,x
-.next:
-    inx : inx
-    cpx.w #!map_bytes
-    bne .cell
-    rts
-
-; In: t0 = tile * 2. Out: A = slot holding the new copy, or 0 if none is free.
-; Colors 1, 2, 3 become 9, 10, 11 (set bit plane 3). Color 13 (item dots)
-; becomes 11 (set plane 1, clear plane 2). All other colors are unchanged.
-viewer_new_copy:
-    ldx !next_slot
-.find:
-    cpx.w #!tile_slots
-    bcs .full
-    lda.l !tile_used,x
-    and.w #$00FF
-    beq .found
-    inx
-    bra .find
-.full:
-    stx !next_slot
-    lda.w #$0000
-    rts
-
-.found:
-    stx !t1                         ; slot
-    inx
-    stx !next_slot
-    ldx !t0
-    lda !t1
-    sta.l !tile_remap,x
-    asl : asl : asl : asl
-    sta.w $2116                     ; VRAM address = slot * 16
-    lda !t0
-    asl : asl : asl : asl
-    tax                             ; X = tile * 32
-    ldy.w #$0008
-.planes01:
-    lda.l $E28000,x : sta !t2       ; planes 0 and 1 of this row
-    lda.l $E28000+16,x : sta !t3    ; planes 2 and 3
-    jsr viewer_dot_mask
-    xba                             ; into plane 1
-    ora !t2
-    sta.w $2118
-    inx : inx
-    dey
-    bne .planes01
-    ldy.w #$0008
-.planes23:
-    lda.l $E28000-16,x : sta !t2    ; planes 0 and 1 of this row
-    lda.l $E28000,x : sta !t3       ; planes 2 and 3
-    jsr viewer_dot_mask
-    eor.w #$FFFF
-    and !t3
-    sta !t4                         ; planes 2/3 with color 13 removed from 2
-    lda !t2
-    xba
-    ora !t2
-    sta !t5                         ; low byte: pixel bit 0 OR bit 1
-    lda !t3
-    xba
-    ora !t3                         ; low byte: pixel bit 2 OR bit 3
-    eor.w #$FFFF
-    and !t5                         ; pixels that are color 1, 2 or 3
-    and.w #$00FF
-    xba                             ; into plane 3
-    ora !t4
-    sta.w $2118
-    inx : inx
-    dey
-    bne .planes23
-    lda !t1
-    rts
-
-; In: t2 = planes 0/1, t3 = planes 2/3 of a tile row. Uses t4.
-; Out: A = bit mask (low byte) of the pixels with color 13.
-viewer_dot_mask:
-    lda !t2
-    xba
-    eor.w #$FFFF
-    and !t2                         ; low byte: bit 0 AND NOT bit 1
-    sta !t4
-    lda !t3
-    xba
-    and !t3                         ; low byte: bit 2 AND bit 3
-    and !t4
-    and.w #$00FF
     rts
 
 ; Unpack the map to WRAM with the game's routine at $80:B0FF (decompression.asm
@@ -602,11 +432,12 @@ viewer_build_row:
     lda !t1
     and.w #$003F
     asl
+    clc : adc.w #!row_buffer&$FFFF
     sta !t2
     lda.l !map_buffer,x
     phx
     ldx !t2
-    sta.l !row_buffer,x
+    jsr viewer_store_cell
     plx
     inx : inx
     inc !t1
@@ -642,11 +473,12 @@ viewer_build_col:
     lda !t1
     and.w #$003F
     asl
+    clc : adc.w #!col_buffer&$FFFF
     sta !t2
     lda.l !map_buffer,x
     phx
     ldx !t2
-    sta.l !col_buffer,x
+    jsr viewer_store_cell
     plx
     txa : clc : adc.w #!map_cells*2 : tax
     inc !t1
@@ -664,6 +496,22 @@ viewer_build_col:
     sta !col_vaddr
     rts
 
+; In: A = map word, X = address of the BG1 word in bank $7F (the BG2 word is
+; $100 higher). The cell goes on one layer and the other layer gets the blank tile.
+viewer_store_cell:
+    bit.w #!unexplored
+    bne .bg2
+    sta.l $7F0000,x
+    lda.w #!blank_tile
+    sta.l $7F0100,x
+    rts
+.bg2:
+    and.w #$DFFF                    ; clear the mark
+    sta.l $7F0100,x
+    lda.w #!blank_tile
+    sta.l $7F0000,x
+    rts
+
 viewer_upload_row:                  ; vblank / forced blank only
     sep #$20
     lda.b #$80 : sta.w $2115        ; step 1 word
@@ -675,6 +523,12 @@ viewer_upload_row:                  ; vblank / forced blank only
     jsr viewer_dma_64
     lda !row_vaddr : clc : adc.w #$0400 : tax
     lda.w #(!row_buffer+$40)&$FFFF
+    jsr viewer_dma_64
+    lda !row_vaddr : clc : adc.w #!vram_tilemap2-!vram_tilemap : tax
+    lda.w #(!row_buffer+$100)&$FFFF
+    jsr viewer_dma_64
+    lda !row_vaddr : clc : adc.w #!vram_tilemap2-!vram_tilemap+$0400 : tax
+    lda.w #(!row_buffer+$140)&$FFFF
     jmp viewer_dma_64
 
 viewer_upload_col:                  ; vblank / forced blank only
@@ -688,6 +542,12 @@ viewer_upload_col:                  ; vblank / forced blank only
     jsr viewer_dma_64
     lda !col_vaddr : clc : adc.w #$0800 : tax
     lda.w #(!col_buffer+$40)&$FFFF
+    jsr viewer_dma_64
+    lda !col_vaddr : clc : adc.w #!vram_tilemap2-!vram_tilemap : tax
+    lda.w #(!col_buffer+$100)&$FFFF
+    jsr viewer_dma_64
+    lda !col_vaddr : clc : adc.w #!vram_tilemap2-!vram_tilemap+$0800 : tax
+    lda.w #(!col_buffer+$140)&$FFFF
     jmp viewer_dma_64
 
 viewer_dma_64:                      ; A = source (bank $7F), X = VRAM word address
@@ -724,6 +584,8 @@ viewer_loop:
     sep #$20
     lda !cam_x   : sta.w $210D
     lda.b !cam_x+1 : sta.w $210D
+    lda !cam_x   : sta.w $210F      ; BG2 scrolls with BG1
+    lda.b !cam_x+1 : sta.w $210F
     rep #$20
     lda !cam_y
     dec                             ; the first visible scanline is VOFS+1
@@ -731,6 +593,13 @@ viewer_loop:
     sta.w $210E
     xba
     sta.w $210E
+    rep #$20
+    lda !cam_y
+    dec
+    sep #$20
+    sta.w $2110
+    xba
+    sta.w $2110
     lda.b #$0F : sta.w $2100
 
 .wait_end:                          ; joypad auto read is finished by now
