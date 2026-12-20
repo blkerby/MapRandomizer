@@ -1530,6 +1530,7 @@ impl Patcher<'_> {
         const BORDER: u16 = 0x000E;
         const TEXT_START: usize = 6; // columns 6..24 hold text, the rest is border
         const TEXT_WIDTH: usize = 19;
+        const TEXT_ATTR: u16 = 0x2C00; // fix messageboxes runs before this so this doesn't get adjusted. label here incase palette is ever moved
 
         let mut data: Vec<u8> = vec![];
         for line in LINES {
@@ -1550,7 +1551,7 @@ impl Patcher<'_> {
                         b'!' => 0xDF,
                         _ => bail!("Unsupported map station message char: {}", c as char),
                     };
-                    0x3C00 | idx
+                    TEXT_ATTR | idx
                 } else {
                     BORDER
                 };
