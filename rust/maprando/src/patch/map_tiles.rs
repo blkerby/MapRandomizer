@@ -1881,6 +1881,14 @@ impl<'a> MapPatcher<'a> {
 
     fn index_tile(&mut self, tile: MapTile, fixed_idx: Option<u16>) -> Result<TilemapWord> {
         let data = self.render_tile(tile)?;
+        self.index_tile_data(data, fixed_idx)
+    }
+
+    fn index_tile_data(
+        &mut self,
+        data: [[u8; 8]; 8],
+        fixed_idx: Option<u16>,
+    ) -> Result<TilemapWord> {
         if self.gfx_tile_map.contains_key(&data) {
             Ok(self.gfx_tile_map[&data])
         } else if self.gfx_tile_map.contains_key(&hflip_tile(data)) {
@@ -1942,6 +1950,14 @@ impl<'a> MapPatcher<'a> {
             for (_, _, tile) in self.dynamic_tile_data[area_idx].clone() {
                 let _ = self.index_tile(tile, None)?;
             }
+        }
+
+        let qol = &self.settings.quality_of_life_settings;
+        if qol.animated_tiles
+            && self.settings.other_settings.fast_travel
+            && qol.enhanced_map_settings.map_station == EnhancedMapOther::Icon
+        {
+            self.write_map_station_animations()?;
         }
 
         // Write map tile graphics:
@@ -2841,6 +2857,38 @@ impl<'a> MapPatcher<'a> {
         let ship_area = self.map.area[ship_room_idx];
         self.rom
             .write_u16(snes2pc(SHIP_AREA_ADDR), ship_area as isize)?;
+        Ok(())
+    }
+
+    fn write_map_station_animations(&mut self) -> Result<()> {
+        // The two themes use complementary white rings. Rendering both keeps
+        // the water checkerboard on the background pixels of each frame.
+        let alternate = CustomizeSettings {
+            map_theme: match self.customize_settings.map_theme {
+                MapTheme::Light => MapTheme::Dark,
+                MapTheme::Dark => MapTheme::Light,
+            },
+            ..Default::default()
+        };
+        for (room_id, _) in maprando_game::MAP_STATIONS {
+            let Some((area, x, y)) = self.get_room_coords(room_id, 0, 0) else {
+                continue;
+            };
+            let tile = self.map_tile_map[&(area, x, y)].clone();
+            let first = self.index_tile(tile.clone(), None)?;
+            let data = render_tile(tile, self.settings, &alternate)?;
+            let second = self.index_tile_data(data, None)?;
+            let offset =
+                xy_to_map_offset(x - self.area_offset_x[area], y - self.area_offset_y[area]);
+            // StationTable in animated_map_tiles.asm, indexed by randomized area.
+            // Activated stations have been visited, so both frames use palette 2.
+            let addr = snes2pc(0xDFF5A0 + area * 6);
+            let visited = |word: u16| ((word & !0x1C00) | 0x0800) as isize;
+            self.rom.write_u16(addr, visited(first))?;
+            self.rom.write_u16(addr + 2, visited(second))?;
+            // The pause tilemap starts at VRAM word $3000. xy_to_map_offset returns bytes.
+            self.rom.write_u16(addr + 4, 0x3000 + offset / 2)?;
+        }
         Ok(())
     }
 

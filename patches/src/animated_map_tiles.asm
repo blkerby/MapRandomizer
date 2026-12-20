@@ -1,4 +1,4 @@
-;; Animated Maptiles for pause map double_item rooms
+;; Animated pause map markers and activated map stations
 ;; nn_357
 
 lorom
@@ -74,7 +74,7 @@ BuildAnimateBitMask:
   phk
   plb
 
-  lda #$0015
+  lda #$0015             ; first pause map change after six ticks
   sta !tile_timer
   lda #$0000
   sta !tile_state
@@ -151,27 +151,24 @@ AnimateTile:
   inc
   cmp !interval
   bcs .run
-  
   sta !tile_timer
-  plp
-  lda #$0000
-  sta $0763
-  rtl
-  
-.run  
+  brl .return
+.run
   phx
   phy
   phb
   phk
   plb
 
-  
   lda #$0000
   sta !tile_timer
   lda !tile_state
   eor #$0002              ; byte offset of tile_a / tile_b
   sta !tile_state
 
+  ; Stations share the item animation timer, but !animate_mask only covers
+  ; DoubleItemTable. Check the station even when no item markers animate.
+  jsr AnimateMapStation
   lda !animate_mask
   beq .done
   pha                     ; running copy of the mask, shifted once per entry
@@ -231,9 +228,61 @@ AnimateTile:
   plb
   ply
   plx
+.return
   plp
   lda #$0000 
   sta $0763   
   rtl
   
 assert pc() <= !bank_df_free_space_end
+
+org $DFF5A0
+; write_station_animations in map_tiles.rs fills one entry per randomized area.
+; +0, +2: tilemap words for the two frames, including the visited palette.
+; +4: VRAM word address on the pause map, or zero if animation is disabled.
+; The game reuses the $7E4000 tilemap buffer after loading the map, so we
+; copy the complete word from ROM on each tick.
+StationTable:
+  fillbyte $00
+  fill 6*6
+
+AnimateMapStation:
+  ; Use the area being viewed, which can differ from Samus's current area.
+  lda !current_area
+  tax
+  lda.l $7ED908,x         ; area map collected
+  and #$00FF
+  beq .done
+  txa
+  asl
+  clc
+  adc !current_area
+  asl
+  tay                     ; Y = (2 * area + area) * 2
+  lda.w StationTable+4,y
+  beq .done               ; no station animation for this area
+
+  ; Append a 7-byte entry to the VRAM write queue for the next VBlank.
+  ; $0330 is the queue length in bytes. With direct page at zero, $D0,x
+  ; accesses the same WRAM as $7E00D0,x in the item loop.
+  lda.l $7E0330
+  tax
+  lda #$0002
+  sta $D0,x               ; transfer size: one tilemap word
+  tya
+  clc
+  adc #StationTable
+  adc !tile_state         ; frame offset: 0 or 2 bytes
+  sta $D2,x               ; source address within bank $DF
+  lda #$00DF
+  sta $D4,x               ; source bank, high byte overwritten below
+  lda.w StationTable+4,y
+  sta $D5,x               ; destination VRAM word address
+  txa
+  clc
+  adc #$0007
+  sta.l $7E0330
+.done
+  rts
+
+assert pc() <= $DFF610
