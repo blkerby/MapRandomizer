@@ -1403,7 +1403,7 @@ impl Patcher<'_> {
 
         // --- Warp table: per map area, the door that leads into that area's map station room ---
         println!("Building map warp table...");
-        let map_room_ids = [15, 48, 87, 157, 203, 225];
+        let map_room_ids = maprando_game::MAP_STATIONS.map(|(room_id, _)| room_id);
         let mut table = [0u16; NUM_AREAS];
         for (room_idx, room) in self.game_data.room_geometry.iter().enumerate() {
             if !map_room_ids.contains(&room.room_id) {

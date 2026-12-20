@@ -419,6 +419,17 @@ fetch(`../spoiler.json`).then(c => c.json()).then(c => {
 		nodeMap[[node.room_id, node.node_id]] = node;
 	}
 
+	const stationRooms = new Map();
+	for (const step of c.details) {
+		for (const {flag, location} of step.flags) {
+			if (flag.endsWith("MapStation")) {
+				stationRooms.set(flag, location.room);
+				roomFlags[location.room_id] = [flag, "Activate Map Station", 0, 0];
+				flagtypes.misc.push(flag);
+			}
+		}
+	}
+
 	flagtypes["objectives"] = c.objectives;
 	flagtypes["objectives"].push("f_DefeatedMotherBrain");
 	// generate map
@@ -1269,7 +1280,12 @@ fetch(`../spoiler.json`).then(c => c.json()).then(c => {
 				continue;
 
 			let e = document.createElement("img");
-			e.src = f + ".png";
+			if (stationRooms.has(f)) {
+				e.src = "misc.png";
+				e.title = stationRooms.get(f);
+			} else {
+				e.src = f + ".png";
+			}
 			
 			e.className = "ui-flag"
 			if (j && j.flag && j.flag == f)

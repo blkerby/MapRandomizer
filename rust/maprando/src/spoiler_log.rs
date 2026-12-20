@@ -949,10 +949,15 @@ pub fn get_spoiler_game_data(randomizer: &Randomizer) -> SpoilerGameData {
             strat_name: link.strat_name.clone(),
         });
     }
+    let mut vertices = randomizer.game_data.vertex_isv.keys.as_slice();
+    if !randomizer.settings.other_settings.fast_travel {
+        // The station activation vertices are appended after all room vertices.
+        vertices = &vertices[..vertices.len() - randomizer.game_data.map_stations.len()];
+    }
     SpoilerGameData {
         rooms,
         nodes,
-        vertices: randomizer.game_data.vertex_isv.keys.clone(),
+        vertices: vertices.to_vec(),
         links,
     }
 }
