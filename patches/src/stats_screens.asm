@@ -297,12 +297,6 @@ bluebooster_tiles:
     db $FE,$00,$FE,$04,$FE,$08,$FC,$10
     db $F8,$30,$FC,$10,$FE,$08,$FE,$04
     
-backup_items:
-    lda $09A4
-    sta !collected_items
-    lda #$1009
-    sta $09a6
-    jml backup_finished
 
 upload_stats_graphics:
     php
@@ -940,3 +934,20 @@ stats_icon_table:
 
 print "Bank $EA free space ends at: $", pc 
 assert pc() <= !bank_ea_free_space_end
+
+; Hook inside "enable hyper beam" ($91:E4AD, A=3). Runs once when the hyper beam is collected
+; (before escape_items.asm replaces $09A4 with all items), and again when the escape autosave
+; is reloaded (brain_init). On the reload $09A4 already holds all items and $1F5D was restored
+; by saveload.asm, so only back up while Mother Brain is not yet marked dead.
+org $EAE980
+backup_items:
+    lda #$0001
+    jsl $8081DC           ; carry set = Mother Brain marked dead (respawning in escape)
+    bcs .skip
+    lda $09A4
+    sta !collected_items
+.skip:
+    lda #$1009
+    sta $09a6
+    jml backup_finished
+print "backup_items ends at: $", pc
