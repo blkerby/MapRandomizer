@@ -49,11 +49,16 @@ document.getElementById("ship").onchange = ev => {
 document.getElementById("start").onchange = ev => {
 	document.getElementById("helm").style.visibility = ev.target.checked ? "visible" : "hidden";
 }
+function updateMapImage() {
+	const map = document.getElementById("map");
+	map.src = document.getElementById("smalldoors").checked ? "../map-explored-small.png" : "../map-explored.png";
+	document.documentElement.style.setProperty("--map-image", `url("${map.src}")`);
+}
 document.getElementById("smalldoors").onchange = ev => {
 	for (e of document.getElementsByClassName("map-door-icon")) {
 		e.style.backgroundImage = ev.target.checked ? "url('map_doors_small.png')" : "url('map_doors.png')";
 	}
-	document.getElementById("map").src = ev.target.checked ? "../map-explored-small.png" : "../map-explored.png";
+	updateMapImage();
 }
 document.getElementById("sidebar-info").onmousemove = ev => {
 	let el = document.getElementById("room-info");
@@ -398,9 +403,7 @@ loadForm(document.getElementById("helpForm"));
 setDebugDataVisibility();
 if (!document.getElementById("showonce").checked)
 	document.getElementById("msg-wrap").style.display = "flex";
-if (document.getElementById("smalldoors").checked){
-	document.getElementById("map").src = "../map-explored-small.png"
-}
+updateMapImage();
 
 let ctx = document.getElementById("spoiler-overlay").getContext("2d");
 let grid = document.getElementById("grid");
@@ -419,11 +422,11 @@ fetch(`../spoiler.json`).then(c => c.json()).then(c => {
 		nodeMap[[node.room_id, node.node_id]] = node;
 	}
 
-	const stationRooms = new Map();
+	const stations = new Map();
 	for (const step of c.details) {
 		for (const {flag, location} of step.flags) {
 			if (flag.endsWith("MapStation")) {
-				stationRooms.set(flag, location.room);
+				stations.set(flag, location);
 				roomFlags[location.room_id] = [flag, "Activate Map Station", 0, 0];
 				flagtypes.misc.push(flag);
 			}
@@ -1267,6 +1270,17 @@ fetch(`../spoiler.json`).then(c => c.json()).then(c => {
 			}
 		}
 	}
+	function flagIcon(flag) {
+		if (!stations.has(flag))
+			return document.createElement("img");
+
+		// Crop the rendered tile, including its area color, water and one-tile map offset.
+		const [x, y] = stations.get(flag).coords;
+		const tile = document.createElement("span");
+		tile.className = "station-tile";
+		tile.style.backgroundPosition = `${-(x + 1) * 24}px ${-(y + 1) * 24}px`;
+		return tile;
+	}
 	function flagIcons(p, flags, j=null) {
 		let d = document.createElement("div");
 		d.className = "item-list";
@@ -1279,15 +1293,14 @@ fetch(`../spoiler.json`).then(c => c.json()).then(c => {
 			if (f == "f_TourianOpen" || f == "f_MotherBrainGlassBroken" || f.includes("f_KilledZebetites"))
 				continue;
 
-			let e = document.createElement("img");
-			if (stationRooms.has(f)) {
-				e.src = "misc.png";
-				e.title = stationRooms.get(f);
+			let e = flagIcon(f);
+			if (stations.has(f)) {
+				e.title = stations.get(f).room;
 			} else {
 				e.src = f + ".png";
 			}
 			
-			e.className = "ui-flag"
+			e.classList.add("ui-flag");
 			if (j && j.flag && j.flag == f)
 				e.classList.add("selected");
 
@@ -1583,7 +1596,6 @@ fetch(`../spoiler.json`).then(c => c.json()).then(c => {
 	flags: 
 	if (c.summary.length != 0) {
 		for (i in roomFlags) {
-			e = document.createElement("img");
 			let rf = roomFlags[i];
 			let f = rf[0];
 			let obj = false;
@@ -1602,7 +1614,8 @@ fetch(`../spoiler.json`).then(c => c.json()).then(c => {
 				continue;
 			}
 			sr = c.all_rooms[j];
-			e.className = "flag";
+			e = flagIcon(f);
+			e.classList.add("flag");
 			e.id = f;
 			let fc = null;
 			for (ic in flagtypes) {
@@ -1620,10 +1633,10 @@ fetch(`../spoiler.json`).then(c => c.json()).then(c => {
 					}
 				}
 			}
-			if (obj && document.getElementById("objectives").checked)
-				e.src = fc + "obj.png"
-			else
-				e.src = fc + ".png"
+			if (!stations.has(f)) {
+				const objective = obj && document.getElementById("objectives").checked;
+				e.src = fc + (objective ? "obj.png" : ".png");
+			}
 			
 			ox = 0;
 			if (f == "f_DefeatedBombTorizo"  && document.getElementById("items").checked)

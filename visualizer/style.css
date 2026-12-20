@@ -298,6 +298,19 @@ a {
 	margin-bottom:2px;
 	width:fit-content;
 }
+.station-tile {
+	display: inline-block;
+	width: 24px;
+	height: 24px;
+	background-size: 1776px 1776px;
+	image-rendering: pixelated;
+}
+/* Leave reachability shading visible on the map until the tile expands. */
+.station-tile.ui-flag,
+.station-tile.spoil:hover,
+.station-tile.highlight {
+	background-image: var(--map-image);
+}
 .flag {
 	image-rendering: pixelated;
 	position: absolute;
