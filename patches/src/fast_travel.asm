@@ -227,8 +227,11 @@ warp_button_long:
     sta !warp_text_state
     bra .done
 .map_screen:
-    lda $0727                    ; map screen busy (e.g. switching area): wait until it's idle
+    lda $0727
+    beq .update_text             ; idle map screen
+    cmp.w #$000A                 ; new area map built, still black at the start of fade-in
     bne .check_b
+.update_text:
     jsr warp_allowed
     bcc .want_hidden
     lda $1f5b                    ; shown state = 1 + area shown with (high byte): switching to
