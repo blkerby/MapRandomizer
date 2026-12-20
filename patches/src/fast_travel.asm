@@ -694,15 +694,16 @@ warp_station_gfx_upload:
 ;;; colours Bh (bright line green), Ch (mid green) and Dh (screen background), the same in every
 ;;; theme; the border, highlight and station body are the vanilla frame 1 pixels.
 warp_station_gfx:
-    db $3F,$FF,$60,$E0,$47,$D8,$47,$DF,$58,$C8,$5B,$C8,$5B,$C9,$5B,$C8
-    db $3F,$FF,$7F,$FF,$7F,$FF,$78,$FF,$77,$FF,$77,$FF,$76,$FF,$77,$FF
-    db $FC,$FF,$02,$03,$FA,$03,$FA,$F3,$1A,$13,$DA,$13,$DA,$93,$DA,$13
-    db $FC,$FF,$FE,$FF,$FE,$FF,$0E,$FF,$EE,$FF,$EE,$FF,$6E,$FF,$EE,$FF
+    ; frame 1, top row
+    db $3F,$FF,$7F,$FF,$60,$F8,$67,$F8,$6F,$E7,$6C,$E4,$6D,$E4,$6C,$E4
+    db $3F,$FF,$60,$FF,$5F,$FF,$5F,$FF,$58,$FF,$5B,$FF,$5B,$FF,$5B,$FF
+    db $FC,$FF,$FE,$FF,$06,$07,$F6,$07,$F6,$E7,$36,$27,$B6,$27,$36,$27
+    db $FC,$FF,$02,$FF,$FA,$FF,$FA,$FF,$1A,$FF,$DA,$FF,$DA,$FF,$DA,$FF
     ; frame 1, bottom row
-    db $58,$C8,$5F,$CF,$5F,$C0,$60,$E0,$3F,$FF,$0C,$F1,$0C,$F1,$0C,$F1
-    db $77,$FF,$70,$FF,$7F,$FF,$7F,$FF,$3F,$FF,$01,$FF,$01,$FF,$01,$FF
-    db $1A,$13,$FA,$F3,$FA,$03,$06,$07,$FC,$FF,$30,$8F,$30,$8F,$30,$8F
-    db $EE,$FF,$0E,$FF,$FE,$FF,$FE,$FF,$FC,$FF,$80,$FF,$80,$FF,$80,$FF
+    db $6F,$E7,$6F,$E0,$60,$E0,$7F,$FF,$3F,$FF,$0C,$F1,$0C,$F1,$0C,$F1
+    db $58,$FF,$5F,$FF,$5F,$FF,$60,$FF,$3F,$FF,$01,$FF,$01,$FF,$01,$FF
+    db $F6,$E7,$F6,$07,$06,$07,$FE,$FF,$FC,$FF,$30,$8F,$30,$8F,$30,$8F
+    db $1A,$FF,$FA,$FF,$FA,$FF,$06,$FF,$FC,$FF,$80,$FF,$80,$FF,$80,$FF
     ; frame 2, top row
     db $3F,$FF,$7F,$E0,$67,$DF,$60,$D8,$77,$D0,$77,$D3,$76,$D2,$77,$D3
     db $3F,$FF,$7F,$FF,$78,$FF,$7F,$FF,$6F,$FF,$6C,$FF,$6D,$FF,$6C,$FF
@@ -714,15 +715,15 @@ warp_station_gfx:
     db $EE,$0B,$0E,$0B,$FE,$FB,$FE,$07,$FC,$FF,$30,$8F,$30,$8F,$30,$8F
     db $F6,$FF,$F6,$FF,$06,$FF,$FE,$FF,$FC,$FF,$80,$FF,$80,$FF,$80,$FF
     ; frame 3, top row
-    db $3F,$FF,$7F,$FF,$60,$F8,$67,$F8,$6F,$E7,$6C,$E4,$6D,$E4,$6C,$E4
-    db $3F,$FF,$60,$FF,$5F,$FF,$5F,$FF,$58,$FF,$5B,$FF,$5B,$FF,$5B,$FF
-    db $FC,$FF,$FE,$FF,$06,$07,$F6,$07,$F6,$E7,$36,$27,$B6,$27,$36,$27
-    db $FC,$FF,$02,$FF,$FA,$FF,$FA,$FF,$1A,$FF,$DA,$FF,$DA,$FF,$DA,$FF
+    db $3F,$FF,$60,$E0,$47,$D8,$47,$DF,$58,$C8,$5B,$C8,$5B,$C9,$5B,$C8
+    db $3F,$FF,$7F,$FF,$7F,$FF,$78,$FF,$77,$FF,$77,$FF,$76,$FF,$77,$FF
+    db $FC,$FF,$02,$03,$FA,$03,$FA,$F3,$1A,$13,$DA,$13,$DA,$93,$DA,$13
+    db $FC,$FF,$FE,$FF,$FE,$FF,$0E,$FF,$EE,$FF,$EE,$FF,$6E,$FF,$EE,$FF
     ; frame 3, bottom row
-    db $6F,$E7,$6F,$E0,$60,$E0,$7F,$FF,$3F,$FF,$0C,$F1,$0C,$F1,$0C,$F1
-    db $58,$FF,$5F,$FF,$5F,$FF,$60,$FF,$3F,$FF,$01,$FF,$01,$FF,$01,$FF
-    db $F6,$E7,$F6,$07,$06,$07,$FE,$FF,$FC,$FF,$30,$8F,$30,$8F,$30,$8F
-    db $1A,$FF,$FA,$FF,$FA,$FF,$06,$FF,$FC,$FF,$80,$FF,$80,$FF,$80,$FF
+    db $58,$C8,$5F,$CF,$5F,$C0,$60,$E0,$3F,$FF,$0C,$F1,$0C,$F1,$0C,$F1
+    db $77,$FF,$70,$FF,$7F,$FF,$7F,$FF,$3F,$FF,$01,$FF,$01,$FF,$01,$FF
+    db $1A,$13,$FA,$F3,$FA,$03,$06,$07,$FC,$FF,$30,$8F,$30,$8F,$30,$8F
+    db $EE,$FF,$0E,$FF,$FE,$FF,$FE,$FF,$FC,$FF,$80,$FF,$80,$FF,$80,$FF
 
 warp_sparkle_colours:            ; sprite palette 1, colours 1..15
     dw $0000, $0000, $0000, $0000, $0000          ; 1..5   unused by tile $28
