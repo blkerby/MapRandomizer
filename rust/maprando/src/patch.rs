@@ -1515,6 +1515,49 @@ impl Patcher<'_> {
             frame.extend_from_slice(&word.to_le_bytes());
         }
         self.rom.write_n(snes2pc(WARP_TEXT_FRAME_ADDR), &frame)?;
+
+        if self.settings.other_settings.fast_travel {
+            self.write_map_station_message()?;
+        }
+        Ok(())
+    }
+
+    // Map station message box (message 14h, vanilla "MAP DATA ACCESS COMPLETED."):
+    // 3 rows of 32 tiles in the message tilemaps loaded by hud_expansion_opaque.asm at $85877F.
+    fn write_map_station_message(&mut self) -> Result<()> {
+        const MSG_ADDR: usize = 0x85917F;
+        const LINES: [&str; 3] = ["MAP DATA ACCESS", "", "WARP NODE ADDED"];
+        const BORDER: u16 = 0x000E;
+        const TEXT_START: usize = 6; // columns 6..24 hold text, the rest is border
+        const TEXT_WIDTH: usize = 19;
+
+        let mut data: Vec<u8> = vec![];
+        for line in LINES {
+            if line.len() > TEXT_WIDTH {
+                bail!("Map station message line too long: {line}");
+            }
+            let pad = (TEXT_WIDTH - line.len()) / 2;
+            let text = format!("{:pad$}{line:<w$}", "", w = TEXT_WIDTH - pad);
+            for col in 0..32 {
+                let tile = if (TEXT_START..TEXT_START + TEXT_WIDTH).contains(&col) {
+                    let c = text.as_bytes()[col - TEXT_START];
+                    let idx: u16 = match c {
+                        b'A'..=b'Z' => 0xC0 + (c - b'A') as u16,
+                        b' ' => 0x0F,
+                        b'.' => 0xDA,
+                        b'-' => 0xDD,
+                        b'?' => 0xDE,
+                        b'!' => 0xDF,
+                        _ => bail!("Unsupported map station message char: {}", c as char),
+                    };
+                    0x3C00 | idx
+                } else {
+                    BORDER
+                };
+                data.extend_from_slice(&tile.to_le_bytes());
+            }
+        }
+        self.rom.write_n(snes2pc(MSG_ADDR), &data)?;
         Ok(())
     }
 
