@@ -149,6 +149,9 @@ post_load_state:
     CMP #$0027
     BEQ .skip_bg3
     JSL $85A290
+    LDA #$FFFF
+    STA !last_samus_map_x         ; null x,y to induce update
+    STA !last_samus_map_y
 .skip_bg3
     ; Clear low health sound flag
     STZ !SAMUS_HEALTH_WARNING
