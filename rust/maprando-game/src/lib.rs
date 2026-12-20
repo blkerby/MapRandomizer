@@ -1614,6 +1614,23 @@ pub struct ExitInfo {
     pub exit_req: Requirement,
 }
 
+pub const MAP_STATIONS: [(RoomId, &str); 6] = [
+    (15, "f_ActivatedCrateriaMapStation"),
+    (48, "f_ActivatedBrinstarMapStation"),
+    (87, "f_ActivatedNorfairMapStation"),
+    (157, "f_ActivatedWreckedShipMapStation"),
+    (203, "f_ActivatedMaridiaMapStation"),
+    (225, "f_ActivatedTourianMapStation"),
+];
+
+#[derive(Clone)]
+pub struct MapStation {
+    pub room_id: RoomId,
+    pub flag_id: FlagId,
+    pub station_vertex: VertexId,
+    pub activation_vertex: VertexId,
+}
+
 // TODO: Clean this up, e.g. pull out a separate structure to hold
 // temporary data used only during loading, replace any
 // remaining JsonValue types in the main struct with something
@@ -1672,6 +1689,7 @@ pub struct GameData {
     pub grey_lock_map: HashMap<(RoomId, NodeId), JsonValue>,
     pub item_locations: Vec<(RoomId, NodeId)>,
     pub item_vertex_ids: Vec<Vec<VertexId>>,
+    pub map_stations: Vec<MapStation>,
     pub flag_ids: Vec<FlagId>,
     pub flag_vertex_ids: Vec<Vec<VertexId>>,
     pub save_locations: Vec<(RoomId, NodeId)>,
@@ -4909,6 +4927,34 @@ impl GameData {
         }
     }
 
+    fn add_map_stations(&mut self) {
+        // The shared graph contains the activation vertices. Only fast travel seeds
+        // connect them, so the flags remain unreachable with fast travel off.
+        for (room_id, name) in MAP_STATIONS {
+            let flag_id = self.flag_isv.add(name);
+            self.flag_ids.push(flag_id);
+            // This assumes each map station is at node 2 of its room:
+            let station = VertexKey {
+                room_id,
+                node_id: 2,
+                ..Default::default()
+            };
+            self.node_coords.insert((room_id, station.node_id), (0, 0));
+            let station_vertex = self.vertex_isv.index_by_key[&station];
+            let activation_vertex = self.vertex_isv.add(&VertexKey {
+                actions: vec![VertexAction::FlagSet(flag_id)],
+                ..station
+            });
+            self.flag_vertex_ids.push(vec![activation_vertex]);
+            self.map_stations.push(MapStation {
+                room_id,
+                flag_id,
+                station_vertex,
+                activation_vertex,
+            });
+        }
+    }
+
     fn populate_target_locations(&mut self) -> Result<()> {
         // Flags that are relevant to track in the randomizer:
         self.flag_ids = vec![
@@ -5595,6 +5641,7 @@ impl GameData {
         let room_pattern =
             game_data.sm_json_data_path.to_str().unwrap().to_string() + "/region/**/*.json";
         game_data.load_rooms(&room_pattern)?;
+        game_data.add_map_stations();
         game_data.load_connections()?;
         game_data.extract_all_tech_dependencies()?;
         game_data.extract_all_strat_dependencies()?;

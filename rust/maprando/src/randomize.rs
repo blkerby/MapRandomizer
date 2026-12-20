@@ -792,6 +792,54 @@ impl<'a> Preprocessor<'a> {
         }
     }
 
+    fn add_fast_travel_links(&self, links: &mut Vec<Link>) {
+        let mut add_link = |from_vertex_id, to_vertex_id, requirement, name: &str| {
+            links.push(Link {
+                from_vertex_id,
+                to_vertex_id,
+                requirement,
+                start_with_shinecharge: false,
+                end_with_shinecharge: false,
+                difficulty: 0,
+                length: 1,
+                strat_id: None,
+                strat_name: name.to_string(),
+                strat_notes: vec![],
+            });
+        };
+        for src in &self.game_data.map_stations {
+            let requirement = if src.room_id == 157 {
+                Requirement::Flag(self.game_data.flag_isv.index_by_key["f_DefeatedPhantoon"])
+            } else {
+                Requirement::Free
+            };
+            add_link(
+                src.station_vertex,
+                src.activation_vertex,
+                requirement,
+                "Activate Map Station",
+            );
+            add_link(
+                src.activation_vertex,
+                src.station_vertex,
+                Requirement::Free,
+                "Base (Action -> Plain)",
+            );
+            // The first use of a station can provide the return path that makes
+            // its activation bireachable. Only the destination needs a prior visit.
+            for dst in &self.game_data.map_stations {
+                if src.room_id != dst.room_id {
+                    add_link(
+                        src.activation_vertex,
+                        dst.station_vertex,
+                        Requirement::Flag(dst.flag_id),
+                        "Fast Travel",
+                    );
+                }
+            }
+        }
+    }
+
     pub fn get_all_door_links(&self) -> Vec<Link> {
         let mut door_links = vec![];
         for (&(src_room_id, src_node_id), &(dst_room_id, dst_node_id)) in self.door_map.iter() {
@@ -3835,9 +3883,12 @@ impl<'r> Randomizer<'r> {
         let starting_items = get_starting_items(settings);
 
         let preprocessor = Preprocessor::new(game_data, map, &difficulty_tiers[0]);
-        let preprocessed_seed_links: Vec<Link> = preprocessor.get_all_door_links();
+        let mut preprocessed_seed_links = preprocessor.get_all_door_links();
+        if settings.other_settings.fast_travel {
+            preprocessor.add_fast_travel_links(&mut preprocessed_seed_links);
+        }
         info!(
-            "{} base links, {} door links",
+            "{} base links, {} seed links",
             base_links_data.links.len(),
             preprocessed_seed_links.len()
         );

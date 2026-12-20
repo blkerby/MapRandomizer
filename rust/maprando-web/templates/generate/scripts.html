@@ -373,6 +373,7 @@ function buildSettingsObject() {
             "disable_spikesuit": formData.get("disable_spike_suit") == "true",
             "disable_bluesuit": formData.get("disable_blue_suit") == "true",
             "enable_major_glitches": formData.get("enable_major_glitches") == "true",
+            "fast_travel": formData.get("fast_travel") == "true",
         }
     };
     return settings;
@@ -708,6 +709,7 @@ function applyFullSettingsPreset(preset) {
     applyRadioValue("speedBooster", other.speed_booster);
     applyRadioValue("raceMode", other.race_mode);
     applyRadioValue("saveStateMode", other.savestate);
+    applyRadioValue("fastTravel", other.fast_travel);
 }
 
 async function upgradeSettings(settings) {
@@ -1435,6 +1437,7 @@ function checkOtherOptions() {
         return;
     }
     if (document.getElementById("wallJumpCollectible").checked ||
+        document.getElementById("fastTravelYes").checked ||
         document.getElementById("energyFreeShinesparksYes").checked ||
         document.getElementById("allEnemiesRespawnYes").checked ||
         document.getElementById("speedBoosterSplit").checked ||

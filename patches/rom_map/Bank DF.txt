@@ -3,8 +3,15 @@ D91B - DF0A: ; credits.asm
 E000 - E127: ; credits.asm
 E200 - E212: ; alternate_door_colors.asm
 E212 - E3C2: ; animated_map_tiles.asm
-E3C2 - F59F: ; stats_screen.asm
-F59F - FEF0: [free]
+E3C2 - EB35: ; fast_travel.asm
+EB35 - EC32: [free]
+EC32 - F59F: ; stats_screens.asm
+F59F - F5A0: [free]
+F5A0 - F610: ; animated_map_tiles.asm (map station table and animation)
+F610 - FC00: [free]
+FC00 - FE00: ; fast_travel.asm (PRESS B TO WARP tiles, written by write_fast_travel_data)
+FE00 - FE3C: ; fast_travel.asm (PRESS B TO WARP frame row, written by write_fast_travel_data)
+FE3C - FEF0: [free]
 FEF0 - FEFF: seed name (null-terminated ASCII string)
 FF00 - FF03: display seed / internal seed hash
 FF04 - FF04: [free]

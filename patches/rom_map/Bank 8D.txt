@@ -1,1 +1,3 @@
 (The few free bytes in this bank are used by Mosaic.)
+C5DD - C5E3: ; fast_travel.asm (sparkle spritemap) [unused vanilla palette FX instructions]
+C5E4 - C61D: [free] [unused vanilla palette FX instructions]
