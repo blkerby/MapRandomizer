@@ -1409,6 +1409,11 @@ impl Patcher<'_> {
             if !map_room_ids.contains(&room.room_id) {
                 continue;
             }
+            if !self.map.room_mask[room_idx] {
+                // Not every map has every room (e.g. "small" maps). The area's table entry
+                // stays 0, which fast_travel.asm treats as "no warp".
+                continue;
+            }
             let area = self.map.area[room_idx];
             if area >= NUM_AREAS {
                 bail!("Map room {} has invalid area {}", room.room_id, area);
