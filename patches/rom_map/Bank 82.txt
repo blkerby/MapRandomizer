@@ -2,7 +2,7 @@
 8B18 - 8B1F: [free] [unused vanilla code] - 8 bytes
 A3D9 - A424: [free] [unused vanilla code] - 76 bytes
 B5E8 - B62A: [free] [unused vanilla code] - 67 bytes
-B650 - B671: [free] [unused vanilla code] - 34 bytes
+B650 - B66E: ; zebes_asleep_music.asm [unused vanilla code]
 BE5A - BE80: ; fast_travel.asm [unused vanilla code]
 BE81 - BF03: [free] [unused vanilla code] - 131 bytes
 E675 - E6A1: [mosaic] Area Palettes.asm [uses 16 bytes / 29 bytes free]
@@ -25,7 +25,7 @@ FD00 - FD1B: ; item_dots_disappear.asm
 FD80 - FDB0: ; fast_doors.asm
 FE00 - FE1E: ; load_plms_early.asm
 FE7C - FE7F: ; fast_reload.asm
-FE80 - FEF7: ; zebes_asleep_music.asm
+FE80 - FEE9: ; zebes_asleep_music.asm
 FF00 - FF07: ; reserve_hud.asm
 FF20 - FF2F: ; split_speed.asm
 FF30 - FF7B: ; reserve_hud.asm
