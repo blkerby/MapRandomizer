@@ -227,6 +227,15 @@ struct HomeTemplate {
     version_info: VersionInfo,
 }
 
+#[get("/health")]
+async fn health() -> HttpResponse {
+    // Wait for the blocking pool used by randomization and response compression.
+    match actix_web::rt::task::spawn_blocking(|| ()).await {
+        Ok(()) => HttpResponse::Ok().finish(),
+        Err(_) => HttpResponse::ServiceUnavailable().finish(),
+    }
+}
+
 #[get("/")]
 async fn home(app_data: actix_web::web::Data<AppData>) -> impl Responder {
     let home_template = HomeTemplate {
@@ -994,6 +1003,7 @@ async fn main() {
             )
             .wrap(Logger::default())
             .service(home)
+            .service(health)
             .service(redirect)
             .service(releases)
             .service(generate)
