@@ -700,6 +700,14 @@ async fn randomize(
         return HttpResponse::BadRequest().body("Invalid Ridley proficiency");
     }
 
+    if !(1..=14).contains(&settings.item_progression_settings.etank_size) {
+        return HttpResponse::BadRequest().body("E-Tanks per pickup must be between 1 and 14");
+    }
+
+    if !(1..=4).contains(&settings.item_progression_settings.reserve_size) {
+        return HttpResponse::BadRequest().body("Reserve Tanks per pickup must be between 1 and 4");
+    }
+
     let settings_copy = settings.clone();
 
     let app_data_copy = app_data.clone();
