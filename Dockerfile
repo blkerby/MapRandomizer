@@ -40,7 +40,7 @@ RUN cargo build --release
 RUN rm /rust/src/*.rs
 
 # Now copy over the source code and build the real binary
-RUN cargo install wasm-pack
+RUN cargo install wasm-pack --version 0.15.2 --locked
 COPY rust /rust
 WORKDIR /rust/maprando-wasm
 RUN wasm-pack build --target="web" --release
